@@ -47,11 +47,11 @@
     "@arethetypeswrong/cli": "0.18.5",
     "@hey-api/openapi-ts": "0.99.0",
     "@tanstack/react-query": "5.107.1",
-    "eslint": "10.14.0",
+    "eslint": "10.16.0",
     "prettier": "3.10.1",
     "publint": "0.3.25",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.72.2"
+    "typescript-eslint": "8.74.0"
   },
   "overrides": {
     "js-yaml": "^4.3.2",

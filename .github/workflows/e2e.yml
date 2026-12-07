@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  PLAYWRIGHT_IMAGE: "mcr.microsoft.com/playwright:v1.65.0-noble"
+  PLAYWRIGHT_IMAGE: "mcr.microsoft.com/playwright:v1.65.1-noble"
   COMPOSE_PROJECT_NAME: certharbor
 
 jobs:

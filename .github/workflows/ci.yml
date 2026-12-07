@@ -246,7 +246,7 @@ jobs:
           BASE="${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}"
           if [ -z "$BASE" ] || [[ "$BASE" =~ ^0+$ ]] || ! git cat-file -e "$BASE" 2>/dev/null; then
             echo "run=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$BASE" "${{ github.sha }}" | grep -qE '^(\.github/workflows/ci\.yml|clients/ruby/|backend/openapi/openapi\.json)'; then
+          elif grep -qE '^(\.github/workflows/ci\.yml|clients/ruby/|backend/openapi/openapi\.json)' <<< "$(git diff --name-only "$BASE" "${{ github.sha }}")"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -400,7 +400,7 @@ jobs:
           BASE="${{ github.event.before }}"
           if [ -z "$BASE" ] || [[ "$BASE" =~ ^0+$ ]] || ! git cat-file -e "$BASE" 2>/dev/null; then
             echo "run=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$BASE" "${{ github.sha }}" | grep -qE '^(\.github/workflows/ci\.yml|clients/ts/|backend/cmd/openapi/)'; then
+          elif grep -qE '^(\.github/workflows/ci\.yml|clients/ts/|backend/cmd/openapi/)' <<< "$(git diff --name-only "$BASE" "${{ github.sha }}")"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"

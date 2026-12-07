@@ -257,7 +257,7 @@ func DeleteUser(d *sql.DB, id int) error {
 
 // UpsertOIDCUser inserts or updates a user authenticated via OIDC.
 // The sentinel password_hash "oidc:jumpcloud" is structurally rejected by
-// VerifyPassword (not a bcrypt or legacy-SHA256 hash), so the account
+// VerifyPassword (not a bcrypt hash), so the account
 // cannot be used for password login regardless of LOCAL_LOGIN_ENABLED.
 // When syncRole is true the role column is updated on every login so the
 // IdP groups remain authoritative.

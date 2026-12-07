@@ -7,8 +7,8 @@ import (
 
 func TestVerifyPasswordWithBcryptHash(t *testing.T) {
 	hash := HashPassword("Admin123!")
-	if hash == legacySHA256("Admin123!") {
-		t.Fatal("HashPassword returned legacy SHA-256 hash")
+	if !strings.HasPrefix(hash, "$2") {
+		t.Fatalf("HashPassword returned a non-bcrypt hash: %q", hash)
 	}
 	if !VerifyPassword("Admin123!", hash) {
 		t.Fatal("bcrypt password did not verify")
@@ -21,16 +21,16 @@ func TestVerifyPasswordWithBcryptHash(t *testing.T) {
 	}
 }
 
-func TestVerifyPasswordWithLegacySHA256Hash(t *testing.T) {
-	hash := legacySHA256("Admin123!")
-	if !VerifyPassword("Admin123!", hash) {
-		t.Fatal("legacy SHA-256 password did not verify")
+// TestVerifyPasswordRejectsLegacySHA256Hash ensures the retired unsalted
+// SHA-256 hex format no longer verifies, even with the correct password.
+func TestVerifyPasswordRejectsLegacySHA256Hash(t *testing.T) {
+	// SHA-256 of "Admin123!", hardcoded because no producer remains.
+	const legacy = "3eb3fe66b31e3b4d10fa70b5cad49c7112294af6ae4e476a1c405155d45aa121"
+	if VerifyPassword("Admin123!", legacy) {
+		t.Fatal("legacy SHA-256 hash verified, it must be rejected")
 	}
-	if VerifyPassword("wrong", hash) {
+	if VerifyPassword("wrong", legacy) {
 		t.Fatal("wrong password verified against legacy SHA-256 hash")
-	}
-	if !NeedsPasswordRehash(hash) {
-		t.Fatal("legacy SHA-256 hash should need rehash")
 	}
 }
 
@@ -45,24 +45,6 @@ func TestVerifyPasswordUnknownHash(t *testing.T) {
 func TestNeedsPasswordRehashUnknown(t *testing.T) {
 	if !NeedsPasswordRehash("not-a-valid-hash") {
 		t.Fatal("expected NeedsPasswordRehash=true for unknown hash format")
-	}
-}
-
-// TestIsLegacySHA256Hash covers the helper directly.
-func TestIsLegacySHA256Hash(t *testing.T) {
-	// A 64-char lowercase hex string is a legacy SHA-256 hash.
-	validHex := strings.Repeat("a", 64)
-	if !isLegacySHA256Hash(validHex) {
-		t.Error("expected isLegacySHA256Hash=true for 64-char hex string")
-	}
-	// Wrong length.
-	if isLegacySHA256Hash("abc") {
-		t.Error("expected false for short string")
-	}
-	// Right length but non-hex chars.
-	notHex := strings.Repeat("z", 64)
-	if isLegacySHA256Hash(notHex) {
-		t.Error("expected false for non-hex string of correct length")
 	}
 }
 

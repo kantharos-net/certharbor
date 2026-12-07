@@ -4,8 +4,6 @@ package security
 
 import (
 	"crypto/rand"
-	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
 	"strings"
@@ -26,49 +24,20 @@ func HashPassword(pw string) string {
 	return string(hash)
 }
 
-// legacySHA256 is used ONLY to verify hashes written before the bcrypt
-// migration (see VerifyPassword below); it is never called to create a
-// stored hash — HashPassword (bcrypt) is the sole write path for both new
-// accounts and password changes. Verification against a legacy hash also
-// triggers an immediate rehash to bcrypt (handlers.APILogin, gated by
-// NeedsPasswordRehash), so each legacy hash is read via this function at
-// most once per user before being replaced — it is a one-shot migration
-// shim, not an ongoing weak-hashing scheme.
-func legacySHA256(pw string) string {
-	// codeql[go/weak-sensitive-data-hashing] Read-only legacy verification path;
-	// every write goes through bcrypt (HashPassword) and a successful legacy
-	// verification immediately rehashes to bcrypt (see session_login.go).
-	h := sha256.Sum256([]byte(pw))
-	return hex.EncodeToString(h[:])
-}
-
-func isLegacySHA256Hash(hash string) bool {
-	if len(hash) != sha256.Size*2 {
-		return false
-	}
-	_, err := hex.DecodeString(hash)
-	return err == nil
-}
-
-// VerifyPassword returns true when pw matches the stored hash (bcrypt or legacy SHA-256).
+// VerifyPassword returns true when pw matches the stored bcrypt hash. Any
+// other hash format (including the retired unsalted SHA-256 hex form) is
+// rejected, so such accounts cannot log in with a password.
 func VerifyPassword(pw, hash string) bool {
 	if strings.HasPrefix(hash, "$2a$") || strings.HasPrefix(hash, "$2b$") || strings.HasPrefix(hash, "$2y$") {
 		return bcrypt.CompareHashAndPassword([]byte(hash), []byte(pw)) == nil
 	}
-	if isLegacySHA256Hash(hash) {
-		expected := legacySHA256(pw)
-		return subtle.ConstantTimeCompare([]byte(expected), []byte(hash)) == 1
-	}
 	return false
 }
 
-// NeedsPasswordRehash returns true when the stored hash uses the legacy SHA-256
-// scheme or a bcrypt cost below the current default, indicating it should be
-// upgraded on the next successful login.
+// NeedsPasswordRehash returns true when the stored bcrypt hash has a cost
+// below the current default, indicating it should be upgraded on the next
+// successful login. Unparseable hashes also report true.
 func NeedsPasswordRehash(hash string) bool {
-	if isLegacySHA256Hash(hash) {
-		return true
-	}
 	cost, err := bcrypt.Cost([]byte(hash))
 	return err != nil || cost < bcrypt.DefaultCost
 }

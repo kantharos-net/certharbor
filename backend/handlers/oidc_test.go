@@ -390,7 +390,7 @@ func TestVerifyPasswordRejectsOIDCSentinel(t *testing.T) {
 }
 
 // oidcSentinelNotVerifiable returns true when the sentinel is structurally
-// rejected by security.VerifyPassword (not bcrypt, not legacy-SHA256).
+// rejected by security.VerifyPassword (not bcrypt).
 func oidcSentinelNotVerifiable(hash string) bool {
 	importSecurityPkg := func(_ string, h string) bool {
 		// Inline the same logic as security.VerifyPassword to avoid circular import.
@@ -398,20 +398,7 @@ func oidcSentinelNotVerifiable(hash string) bool {
 		if len(h) > 4 && (h[:4] == "$2a$" || h[:4] == "$2b$" || h[:4] == "$2y$") {
 			return false // bcrypt prefix not present in sentinel
 		}
-		// legacy SHA-256: 64 hex chars
-		if len(h) == 64 {
-			allHex := true
-			for _, c := range h {
-				if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
-					allHex = false
-					break
-				}
-			}
-			if allHex {
-				return false // looks like SHA-256, sentinel is not
-			}
-		}
-		// sentinel "oidc:jumpcloud" matches neither → VerifyPassword returns false
+		// sentinel "oidc:jumpcloud" is not bcrypt → VerifyPassword returns false
 		return true
 	}
 	return importSecurityPkg("anything", hash)

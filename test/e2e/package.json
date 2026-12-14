@@ -14,15 +14,15 @@
     "lint": "eslint ."
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
-    "@types/node": "26.6.11",
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12",
     "@types/pngjs": "6.0.5",
     "eslint": "10.16.0",
     "jsqr": "1.4.0",
     "otplib": "13.6.0",
     "pngjs": "7.0.0",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.74.0"
+    "typescript-eslint": "8.75.0"
   },
   "overrides": {
     "@typescript-eslint/typescript-estree": {

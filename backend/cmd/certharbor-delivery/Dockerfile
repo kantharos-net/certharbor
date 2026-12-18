@@ -1,7 +1,7 @@
 # ── Stage 1: Build ───────────────────────────────────────────────────────────
 # Mirrors backend/Dockerfile's layout: build context is ./backend (same as
 # certharbor-control's), this Dockerfile just builds a different cmd/ binary.
-FROM golang:1.27.3-alpine3.23 AS builder
+FROM golang:1.27.5-alpine3.24 AS builder
 
 WORKDIR /build
 

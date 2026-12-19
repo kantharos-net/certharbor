@@ -345,8 +345,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Test
-        run: npm run test
+      - name: Test and coverage gate
+        working-directory: .
+        run: make coverage-frontend
 
       - name: No dead API surface
         run: npm run check:sdk-surface

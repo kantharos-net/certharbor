@@ -108,6 +108,34 @@ export interface FakeApiState {
   mfaSecret: string
   mfaConfirmCode: string
   mfaRecoveryCodes: string[]
+  notifications: FakeNotifications
+  // PATCH /admin/notifications answers 422 with these field errors when set.
+  notificationsPatchErrors: { location: string; message: string }[] | undefined
+  backups: FakeBackup[]
+}
+
+export interface FakeNotifications {
+  webhookEnabled: boolean
+  webhookUrl: string
+  notifyExpiry: boolean
+  expiryDays: number
+  notifyFailures: boolean
+  notifyAuthBurst: boolean
+  smtpEnabled: boolean
+  smtpHost: string
+  smtpPort: number
+  smtpSecurity: 'none' | 'starttls' | 'tls'
+  smtpUsername: string
+  smtpFrom: string
+  // Write-only on the real API; kept here so tests can assert it was sent.
+  smtpPassword?: string
+}
+
+export interface FakeBackup {
+  id: string
+  createdAt: string
+  sizeBytes: number
+  downloadUrl: string
 }
 
 export interface FakeHistoryEntry {
@@ -402,6 +430,29 @@ export function installFakeApi(
     mfaSecret: 'FAKESECRETFAKESECRET',
     mfaConfirmCode: '654321',
     mfaRecoveryCodes: ['AAAA-BBBB-CCCC', 'DDDD-EEEE-FFFF'],
+    notifications: {
+      webhookEnabled: true,
+      webhookUrl: 'https://hooks.example.test/certharbor',
+      notifyExpiry: true,
+      expiryDays: 14,
+      notifyFailures: false,
+      notifyAuthBurst: false,
+      smtpEnabled: false,
+      smtpHost: 'smtp.example.test',
+      smtpPort: 587,
+      smtpSecurity: 'starttls',
+      smtpUsername: 'mailer',
+      smtpFrom: 'certharbor@example.test',
+    },
+    notificationsPatchErrors: undefined,
+    backups: [
+      {
+        id: 'bk-1',
+        createdAt: '2026-01-01T00:00:00Z',
+        sizeBytes: 2048,
+        downloadUrl: '/api/v1/admin/backups/bk-1/download',
+      },
+    ],
     ...overrides,
     // Re-applied after the ...overrides spread above: that spread would
     // otherwise overwrite the merged user back to overrides.user verbatim,
@@ -417,6 +468,9 @@ export function installFakeApi(
   let nextAcmeCertId = Math.max(0, ...state.acmeCertificates.map((c) => c.id)) + 1
   let nextUserId = Math.max(0, ...state.users.map((u) => u.id)) + 1
   let nextTempUserId = Math.max(0, ...state.tempUsers.map((u) => u.id)) + 1
+
+  // smtpPassword is writeOnly on the real API: never part of a reply.
+  const readableNotifications = () => ({ ...state.notifications, smtpPassword: undefined })
 
   const sessionBody = () => ({
     state: state.session,
@@ -725,6 +779,41 @@ export function installFakeApi(
             reachable: true,
           },
         })
+      }
+      case 'GET /api/v1/admin/notifications':
+        return json(readableNotifications())
+      case 'PATCH /api/v1/admin/notifications': {
+        if (state.notificationsPatchErrors) {
+          return json(
+            {
+              status: 422,
+              title: 'Unprocessable Entity',
+              detail: 'validation failed',
+              type: 'validation',
+              errors: state.notificationsPatchErrors,
+            },
+            422,
+            'application/problem+json',
+          )
+        }
+        // Merge-style, as the backend: absent fields keep their stored value.
+        state.notifications = { ...state.notifications, ...(body as Partial<FakeNotifications>) }
+        return json(readableNotifications())
+      }
+      case 'POST /api/v1/admin/notifications/test':
+        return json({ ok: true })
+      case 'GET /api/v1/admin/backups':
+        return json(state.backups)
+      case 'POST /api/v1/admin/backups': {
+        const id = `bk-${state.backups.length + 1}`
+        const backup = {
+          id,
+          createdAt: '2026-01-02T00:00:00Z',
+          sizeBytes: 5 * 1024 * 1024,
+          downloadUrl: `/api/v1/admin/backups/${id}/download`,
+        }
+        state.backups = [backup, ...state.backups]
+        return json(backup, 201)
       }
       case 'GET /api/v1/admin/about': {
         if (state.adminAboutDown) return problem(500, 'Internal Server Error', 'about unavailable')

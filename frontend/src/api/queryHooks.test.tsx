@@ -97,21 +97,36 @@ describe('query hooks request the operation they wrap', () => {
   })
 
   it('sends the user list search and drops it when empty', async () => {
-    expect((await lastRequest(() => useUsers({ page: 1, pageSize: 25 }, 'bo'))).searchParams.get('q')).toBe('bo')
-    expect((await lastRequest(() => useUsers({ page: 1, pageSize: 25 }, ''))).searchParams.has('q')).toBe(false)
+    expect((await lastRequest(() => useUsers({ page: 1, pageSize: 25 }, 'bo'))).searchParams.get('q')).toBe(
+      'bo',
+    )
+    expect((await lastRequest(() => useUsers({ page: 1, pageSize: 25 }, ''))).searchParams.has('q')).toBe(
+      false,
+    )
   })
 
   it('sends the acme list and the event domain filter, dropping an empty domain', async () => {
     const list = await lastRequest(() => useAcmeCertificates({ page: 3, pageSize: 5 }))
     expect(list.searchParams.get('page')).toBe('3')
-    expect((await lastRequest(() => useAcmeEvents({ page: 1, pageSize: 25 }, 'a.test'))).searchParams.get('domain')).toBe('a.test')
-    expect((await lastRequest(() => useAcmeEvents({ page: 1, pageSize: 25 }, ''))).searchParams.has('domain')).toBe(false)
+    expect(
+      (await lastRequest(() => useAcmeEvents({ page: 1, pageSize: 25 }, 'a.test'))).searchParams.get(
+        'domain',
+      ),
+    ).toBe('a.test')
+    expect(
+      (await lastRequest(() => useAcmeEvents({ page: 1, pageSize: 25 }, ''))).searchParams.has('domain'),
+    ).toBe(false)
   })
 })
 
 describe('downloads', () => {
   it.each([
-    ['certificate crt', () => downloadCertificateCrt(4, 'web'), '/api/v1/certificates/4/certificate', 'web.crt'],
+    [
+      'certificate crt',
+      () => downloadCertificateCrt(4, 'web'),
+      '/api/v1/certificates/4/certificate',
+      'web.crt',
+    ],
     ['certificate key', () => downloadCertificateKey(4, 'web'), '/api/v1/certificates/4/key', 'web.key'],
     ['CA root', () => downloadCaRoot(), '/api/v1/ca/root', 'root_ca.crt'],
     ['CA intermediate', () => downloadCaIntermediate(), '/api/v1/ca/intermediate', 'intermediate_ca.crt'],
@@ -159,11 +174,13 @@ describe('navigateToBackupDownload', () => {
     expect(assign).toHaveBeenCalledWith('/api/v1/admin/backups/abc_1-2/download')
   })
 
-  it.each(['https://evil.test/api/v1/admin/backups/a/download', '/api/v1/admin/backups/../x/download', '/index.html', ''])(
-    'refuses %j without navigating',
-    (url) => {
-      expect(() => navigateToBackupDownload(url)).toThrow('Unexpected backup download URL shape.')
-      expect(assign).not.toHaveBeenCalled()
-    },
-  )
+  it.each([
+    'https://evil.test/api/v1/admin/backups/a/download',
+    '/api/v1/admin/backups/../x/download',
+    '/index.html',
+    '',
+  ])('refuses %j without navigating', (url) => {
+    expect(() => navigateToBackupDownload(url)).toThrow('Unexpected backup download URL shape.')
+    expect(assign).not.toHaveBeenCalled()
+  })
 })

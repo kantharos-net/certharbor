@@ -115,7 +115,11 @@ describe('mutation cache invalidation', () => {
 
   it('does not invalidate when the mutation fails', async () => {
     client.setConfig({
-      fetch: async () => new Response('{"status":500}', { status: 500, headers: { 'Content-Type': 'application/problem+json' } }),
+      fetch: async () =>
+        new Response('{"status":500}', {
+          status: 500,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
     })
     const { queryClient, own, wrapper } = seeded('certificates')
     const { result } = renderHook(useCreateCertificate, { wrapper })

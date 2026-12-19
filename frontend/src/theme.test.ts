@@ -15,7 +15,10 @@ function stubMatchMedia(matches: boolean) {
     addEventListener: vi.fn((_: string, l: () => void) => listeners.add(l)),
     removeEventListener: vi.fn((_: string, l: () => void) => listeners.delete(l)),
   }
-  vi.stubGlobal('matchMedia', vi.fn(() => query))
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => query),
+  )
   return { query, listeners, fire: () => listeners.forEach((l) => l()) }
 }
 
@@ -50,7 +53,13 @@ describe('theme preference', () => {
   })
 
   it('falls back to auto when storage throws', () => {
-    expect(storedThemePreference({ getItem: () => { throw new Error('denied') } })).toBe('auto')
+    expect(
+      storedThemePreference({
+        getItem: () => {
+          throw new Error('denied')
+        },
+      }),
+    ).toBe('auto')
   })
 })
 

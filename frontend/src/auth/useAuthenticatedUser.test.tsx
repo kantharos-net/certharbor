@@ -14,7 +14,9 @@ describe('useAuthenticatedUser', () => {
 
   it('throws when used outside the gate', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    expect(() => renderHook(() => useAuthenticatedUser())).toThrow('useAuthenticatedUser used outside <AuthGate>')
+    expect(() => renderHook(() => useAuthenticatedUser())).toThrow(
+      'useAuthenticatedUser used outside <AuthGate>',
+    )
     vi.restoreAllMocks()
   })
 })

@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
@@ -60,63 +59,13 @@ func main() {
 	cfg := config.Load()
 
 	// ─── Startup security checks ─────────────────────────────────────────────
-	const weakKey = "change-me-in-production-32chars!"
-	if cfg.SecretKey == weakKey || len(cfg.SecretKey) < 32 {
-		log.Fatal("FATAL: SECRET_KEY is the default or shorter than 32 chars, set a strong SECRET_KEY before starting")
+	if err := validateStartupConfig(cfg); err != nil {
+		log.Fatal(err)
 	}
-	if !cfg.SessionSecure {
-		slog.Warn("SESSION_SECURE=false: session cookies will not carry the Secure flag; do not use this in production")
-	}
-	// Believing a forwarding header from an untrusted peer hands the login rate
-	// limiter and the auth log to the client (V4). An explicit list is used
-	// verbatim; otherwise the proxy's own name is resolved, and re-resolved,
-	// rather than pinned (D5 rule 3). Resolution cannot be a startup fatal:
-	// nginx is only started once this process is healthy, so its name never
-	// resolves this early.
-	var trustedProxies mw.ProxySet
-	if cfg.TrustProxy {
-		switch {
-		case strings.TrimSpace(cfg.TrustedProxyCIDRs) != "":
-			parsed, err := mw.ParseTrustedProxies(cfg.TrustedProxyCIDRs)
-			if err != nil {
-				log.Fatalf("FATAL: TRUST_PROXY=true requires a usable TRUSTED_PROXY_CIDRS: %v", err)
-			}
-			trustedProxies = parsed
-		case cfg.WebUpstreamHost == "":
-			log.Fatal("FATAL: TRUST_PROXY=true requires a usable TRUSTED_PROXY_CIDRS or a WEB_UPSTREAM_HOST to resolve")
-		default:
-			resolved := mw.NewResolvedProxies(cfg.WebUpstreamHost, net.DefaultResolver.LookupIPAddr)
-			if err := resolved.Refresh(context.Background()); err != nil {
-				slog.Warn("trusted proxy name does not resolve yet: forwarding headers are ignored until it does",
-					"host", cfg.WebUpstreamHost, "err", err)
-			}
-			go resolved.Run(context.Background(), trustedProxyRefresh)
-			trustedProxies = resolved
-		}
-	}
-	switch cfg.WebTLSMode {
-	case "stepca":
-		if cfg.WebHostname == "" {
-			log.Fatal("FATAL: WEB_HOSTNAME is required when WEB_TLS_MODE=stepca: it is the only name on nginx's certificate and there is no fallback")
-		}
-	case "provided":
-	default:
-		log.Fatalf("FATAL: WEB_TLS_MODE=%q is not one of stepca, provided", cfg.WebTLSMode)
-	}
-	// mapGroupsToRole only ever returns a known role, but it falls through to
-	// this operator-supplied value, which would otherwise reach users.role
-	// unchecked (V9).
-	if cfg.OIDCEnabled && cfg.OIDCDefaultRole != "" && !appdb.ValidRole(cfg.OIDCDefaultRole) {
-		log.Fatalf("FATAL: OIDC_DEFAULT_ROLE=%q is not one of viewer, manager, admin, leave it empty to deny access instead", cfg.OIDCDefaultRole)
-	}
-	if len(cfg.AllowedDomainSuffixes) == 0 {
-		slog.Warn("ALLOWED_DOMAIN_SUFFIXES is unset: certificate issuance is unrestricted and any manager can have the CA sign any name")
-	}
-	if cfg.UICertDuration < 10*time.Minute {
-		slog.Warn("UI_CERT_DURATION is under 10 minutes: this is a testing cadence, not an operational one", "duration", cfg.UICertDuration)
-	}
-	if cfg.ACMEDirectoryURL != config.ACMEProductionDirectoryURL {
-		slog.Warn("LE_ACME_DIRECTORY_URL is not the Let's Encrypt production directory: ACME issuance will dial this instead", "url", cfg.ACMEDirectoryURL)
+	logStartupWarnings(cfg)
+	trustedProxies, err := buildTrustedProxies(cfg, net.DefaultResolver.LookupIPAddr)
+	if err != nil {
+		log.Fatalf("FATAL: TRUST_PROXY=true requires a usable TRUSTED_PROXY_CIDRS: %v", err)
 	}
 
 	// ─── Database ────────────────────────────────────────────────────────────

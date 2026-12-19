@@ -20,9 +20,13 @@ test("E2E-PROF-01: profile edits and theme persist across reload, and a password
 
   const wantDark = (await psql(`SELECT coalesce(theme, '') FROM users WHERE username = '${username}'`)) !== "dark";
   const theme = page.getByLabel("Dark theme");
-  if (wantDark) await theme.check();
-  else await theme.uncheck();
+  // The checkbox is controlled by the fetched profile, so its state only flips
+  // once the PATCH response refreshes the query; check()/uncheck() would fail
+  // their immediate state assertion.
+  await theme.click();
   await expect(page.getByText("Preferences saved.")).toBeVisible();
+  if (wantDark) await expect(theme).toBeChecked();
+  else await expect(theme).not.toBeChecked();
 
   await page.reload();
   await expect(page.getByLabel("Display name")).toHaveValue("E2E Profile User");

@@ -210,6 +210,10 @@ export interface RecordedCall {
   body: unknown
 }
 
+export type OperationKey = `${'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'} /api/v1/${string}`
+
+const emptyPage = () => ({ items: [], page: 1, pageSize: 25, total: 0, totalPages: 1 })
+
 const json = (body: unknown, status = 200, contentType = 'application/json') =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': contentType } })
 
@@ -405,6 +409,10 @@ export function installFakeApi(
     user: { ...defaultUser, ...overrides.user },
   }
   const calls: RecordedCall[] = []
+  // Per-operation replies installed by failWith/forbid/respondEmpty. They win
+  // over the switch below, so one helper covers every operation instead of
+  // needing a dedicated `xxxDown` flag in the state each time.
+  const operationOverrides = new Map<string, () => Response>()
   let nextCertId = Math.max(0, ...state.certificates.map((c) => c.id)) + 1
   let nextAcmeCertId = Math.max(0, ...state.acmeCertificates.map((c) => c.id)) + 1
   let nextUserId = Math.max(0, ...state.users.map((u) => u.id)) + 1
@@ -436,6 +444,8 @@ export function installFakeApi(
       })
 
     const key = `${method} ${url.pathname}`
+    const operationOverride = operationOverrides.get(key)
+    if (operationOverride) return operationOverride()
     switch (key) {
       case 'GET /api/v1/session':
         // codeql[js/clear-text-cookie] jsdom fake-API fixture, never transmitted over a network; simulates the backend setting the CSRF cookie so client-side tests can exercise the real flow.
@@ -1009,5 +1019,27 @@ export function installFakeApi(
   }
 
   client.setConfig({ baseUrl: 'http://localhost', fetch: handler })
-  return { state, calls }
+  return {
+    state,
+    calls,
+    // Answer one operation with a problem+json error (default 500).
+    failWith(operation: OperationKey, status = 500, detail = 'forced failure') {
+      operationOverrides.set(operation, () => problem(status, 'Error', detail))
+    },
+    // Answer one operation as the backend does for a caller below the required role.
+    forbid(operation: OperationKey) {
+      operationOverrides.set(operation, () =>
+        problem(403, 'Forbidden', 'insufficient role', 'https://certharbor/errors/forbidden'),
+      )
+    },
+    // Answer one operation with an empty collection: a paginated envelope, or
+    // a bare array for the endpoints that return one.
+    respondEmpty(operation: OperationKey, shape: 'page' | 'list' = 'page') {
+      operationOverrides.set(operation, () => json(shape === 'page' ? emptyPage() : []))
+    },
+    // Drop every override installed by the helpers above.
+    reset() {
+      operationOverrides.clear()
+    },
+  }
 }

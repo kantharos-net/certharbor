@@ -71,7 +71,7 @@ test("E2E-UI-05: a revoked session sends the next data fetch to /login, drops ca
   expect(revoked.status(), "DELETE /api/v1/session").toBeLessThan(300);
 
   // A client side navigation that fetches data hits the 401 interceptor.
-  await page.getByRole("link", { name: "Operation History" }).click();
+  await page.getByRole("link", { name: "All Certificates" }).click();
   await expect(page.getByTestId("page-login")).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(`${SPA_BASE}/login`);
   await expect(page.getByText(username)).toHaveCount(0);
@@ -79,8 +79,8 @@ test("E2E-UI-05: a revoked session sends the next data fetch to /login, drops ca
   // LoginPage navigates to location.state.from when the session is
   // authenticated, and both the interceptor and AuthGate set it.
   await signIn(page, username, password);
-  await expect(page.getByTestId("page-history")).toBeVisible();
-  expect(new URL(page.url()).pathname).toBe(`${SPA_BASE}/history`);
+  await expect(page.getByTestId("page-certificates")).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe(`${SPA_BASE}/certificates`);
 });
 
 test("E2E-UI-06: a wrong password shows the inline login error and does not redirect", { tag: "@pr" }, async ({ page, admin }) => {

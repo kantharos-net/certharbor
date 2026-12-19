@@ -1,0 +1,8 @@
+// Negative fixture for the testutil depguard rule in .golangci.yml. Not
+// compiled (.fixture extension); scripts/lint-fixtures.sh copies it into
+// handlers/ as a non-test file and asserts the lint run rejects it.
+package handlers
+
+import "certharbor/internal/testutil"
+
+var _ = testutil.FakeMailer{}

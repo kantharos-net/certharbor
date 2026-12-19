@@ -152,7 +152,7 @@ func (h *Handler) IssueACMECertificate(ctx context.Context, domain, email, provi
 	// Issue in the background, use Background so the goroutine outlives the request.
 	bgCtx := context.Background()
 	safeGo("acme-issue:"+domain, func() {
-		result, issueErr := acme.IssueCert(&acme.ACMEConfig{
+		result, issueErr := h.issuerOrDefault().Issue(bgCtx, &acme.ACMEConfig{
 			Email:        email,
 			Domain:       domain,
 			Provider:     provider,
@@ -201,7 +201,7 @@ func (h *Handler) RenewACMECertificate(ctx context.Context, id int) (*ACMECertif
 
 	bgCtx := context.Background()
 	safeGo("acme-renew:"+cert.Domain, func() {
-		result, issueErr := acme.IssueCert(&acme.ACMEConfig{
+		result, issueErr := h.issuerOrDefault().Issue(bgCtx, &acme.ACMEConfig{
 			Email:        cert.Email,
 			Domain:       cert.Domain,
 			Provider:     cert.Provider,

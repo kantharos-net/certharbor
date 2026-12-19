@@ -7,6 +7,7 @@ import {
   upStack,
   waitHealthy,
 } from "../../helpers/compose.js";
+import { setEnvKeys } from "../../helpers/envfile.js";
 import { probeTLS } from "../../helpers/openssl.js";
 import { Credentials, apiMutation, loginOrThrow, newJar } from "../../helpers/session.js";
 import { adminCredentials, disposableName } from "../../fixtures/test.js";
@@ -16,8 +17,6 @@ import { adminCredentials, disposableName } from "../../fixtures/test.js";
 const FIRST_BOOT_LINES = [
   "seeding admin user from CERTHARBOR_ADMIN_PASSWORD",
   "fetching root CA certificate via CA_FINGERPRINT",
-  "obtaining UI leaf certificate from step-ca",
-  "UI leaf certificate obtained",
   "generated self-signed TLS certificate",
 ];
 
@@ -60,6 +59,10 @@ test.describe.serial("bootstrap: restart scenario", { tag: "@bootstrap" }, () =>
 
   test.beforeAll(async () => {
     await composeOrThrow("down", "-v");
+    // UI_TLS_MODE=stepca re-issues the UI leaf on every boot (ensureUICert has
+    // no still-valid check), so a fingerprint can only be compared across a
+    // restart in self-signed mode, where the leaf on the volume is kept.
+    setEnvKeys({ UI_TLS_MODE: "self-signed" });
   });
 
   test.afterAll(async () => {

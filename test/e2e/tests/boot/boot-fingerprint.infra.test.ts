@@ -98,7 +98,7 @@ test.describe.serial("bootstrap: fingerprint scenario", { tag: "@bootstrap" }, (
       exec("step-ca", "curl", "-sk", "https://localhost:9443/health"),
       exec("certharbor-control", "test", "-e", "/opt/certharbor/data/root_ca.crt"),
       run(["curl", "-sk", `https://${backend}/ready`]),
-      run(["curl", "-sk", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "5", `https://${backend}/login`]),
+      run(["curl", "-sk", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "5", `https://${backend}/api/v1/session`]),
     ]);
     expect(caPs.stdout, "step-ca must stay healthy throughout").toContain('"Health":"healthy"');
     expect(caHealth.stdout.trim(), "step-ca's own /health must answer ok").toBe('{"status":"ok"}');

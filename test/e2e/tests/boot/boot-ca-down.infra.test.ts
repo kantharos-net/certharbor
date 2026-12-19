@@ -56,8 +56,8 @@ test.describe.serial("bootstrap: ca-down scenario", { tag: "@bootstrap" }, () =>
     // the listener starts, so the backend serves a further ~30s later.
     const addr = await backendAddress();
     const login = await pollUntil(
-      "the fallen-back backend to serve /login",
-      async () => (await run(["curl", "-sk", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "5", `https://${addr}/login`])).stdout.trim(),
+      "the fallen-back backend to serve /api/v1/session",
+      async () => (await run(["curl", "-sk", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "5", `https://${addr}/api/v1/session`])).stdout.trim(),
       (code) => code === "200",
       { timeoutMs: 90_000, intervalMs: 1000 },
     );

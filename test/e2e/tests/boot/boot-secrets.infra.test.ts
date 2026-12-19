@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { backendAddress, composeOrThrow, inspectState, logs, run, upStack, waitExited, waitForLogLine } from "../../helpers/compose.js";
 import { setEnvKeys } from "../../helpers/envfile.js";
+import { pollUntil } from "../../helpers/poll.js";
 
 const SECRET_KEY_FATAL = "FATAL: SECRET_KEY is the default or shorter than 32 chars";
 
@@ -57,7 +58,15 @@ test.describe.serial("bootstrap: secrets scenario", { tag: "@bootstrap" }, () =>
     const state = await inspectState("certharbor-control");
     expect(state.Status, "a missing provisioner password is degraded, not fatal").toBe("running");
 
-    const ready = await run(["curl", "-sk", "-w", "\n%{http_code}", `https://${await backendAddress()}/ready`]);
+    // The web leaf's own retry loop runs after the UI fallback and before the
+    // listener starts, so the backend answers only some 30s later.
+    const addr = await backendAddress();
+    const ready = await pollUntil(
+      "the backend to answer /ready",
+      () => run(["curl", "-sk", "--max-time", "5", "-w", "\n%{http_code}", `https://${addr}/ready`]),
+      (r) => r.stdout.trim().split("\n").pop() !== "000",
+      { timeoutMs: 120_000, intervalMs: 2000 },
+    );
     const lines = ready.stdout.trim().split("\n");
     expect(lines.pop(), "/ready must not report ready without an issued leaf").toBe("503");
     expect(JSON.parse(lines.join("\n")).backendCert).toContain("self-signed-fallback");

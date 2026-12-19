@@ -89,7 +89,8 @@ test("E2E-LE-04: DNS provider credentials are never echoed and survive a blank P
   expect(patchRaw).not.toContain(R53_CANARY);
 
   const get = await manager.call(() => getAcmeSettings({}));
-  const getRaw = await get.response!.clone().text();
+  // The client has already consumed the body; the parsed JSON keeps every field the server sent.
+  const getRaw = JSON.stringify(get.data);
   expect(getRaw, "positive control for the search").toContain(EMAIL);
   expect(getRaw).not.toContain(CF_CANARY);
   expect(getRaw).not.toContain(R53_CANARY);

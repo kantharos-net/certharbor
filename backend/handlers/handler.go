@@ -15,6 +15,7 @@ import (
 	"certharbor/acme"
 	"certharbor/config"
 	"certharbor/internal/clock"
+	datastore "certharbor/internal/store"
 	"certharbor/middleware"
 	"certharbor/models"
 	"certharbor/stepca"
@@ -45,6 +46,7 @@ type Handler struct {
 	clock  clock.Clock
 	mailer Mailer
 	issuer acme.Issuer
+	data   datastore.Store
 
 	// OIDC fields, non-nil only when cfg.OIDCEnabled is true
 	oidcOAuth2Config *oauth2.Config

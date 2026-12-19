@@ -5,7 +5,21 @@ import (
 
 	"certharbor/acme"
 	"certharbor/internal/clock"
+	datastore "certharbor/internal/store"
 )
+
+// SetStore replaces the database-backed data store. Tests are the only
+// caller. It does not affect AuthStore (SetAuthStore) or DB().
+func (h *Handler) SetStore(s datastore.Store) { h.data = s }
+
+// dataStore returns the injected store, or the certharbor/db adapter over h.db so a
+// Handler built without SetStore behaves exactly as before.
+func (h *Handler) dataStore() datastore.Store {
+	if h.data != nil {
+		return h.data
+	}
+	return datastore.NewDB(h.db)
+}
 
 // SetIssuer replaces the ACME issuer. Tests are the only caller.
 func (h *Handler) SetIssuer(i acme.Issuer) { h.issuer = i }

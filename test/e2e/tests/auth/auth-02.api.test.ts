@@ -86,8 +86,11 @@ test.describe.serial("E2E-AUTH-02/03: login lockout", { tag: "@pr" }, () => {
       await loginOrThrow(jar, { username, password });
       expect((await jar.get("/api/v1/profile")).status()).toBe(200);
 
-      const audit = await admin.send(() => admin.ctx.get("/api/v1/security/events?q=ip.unblock"));
-      expect(await audit.text()).toContain(`ip.unblock target=${blockedIp}`);
+      // The security feed's q filter matches username or IP only, never the reason.
+      expect(
+        await psql(`SELECT count(*) FROM auth_log WHERE reason LIKE '%ip.unblock target=${blockedIp}'`),
+        "the unblock is audited",
+      ).toBe("1");
     } finally {
       await jar.dispose();
     }

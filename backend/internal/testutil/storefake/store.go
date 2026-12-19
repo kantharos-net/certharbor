@@ -631,7 +631,8 @@ func (f *FakeStore) GetACMECerts(context.Context) ([]*models.ACMECertificate, er
 	}
 	var out []*models.ACMECertificate
 	for _, id := range sortedIDs(f.ACMECerts) {
-		out = append(out, f.ACMECerts[id])
+		cp := *f.ACMECerts[id]
+		out = append(out, &cp)
 	}
 	return out, nil
 }
@@ -642,8 +643,11 @@ func (f *FakeStore) GetACMECert(_ context.Context, id int) (*models.ACMECertific
 	if err != nil {
 		return nil, err
 	}
+	// A copy, as a database row would be: background issuance goroutines
+	// mutate the stored row while the caller still reads its snapshot.
 	if c, ok := f.ACMECerts[id]; ok {
-		return c, nil
+		cp := *c
+		return &cp, nil
 	}
 	return nil, sql.ErrNoRows
 }

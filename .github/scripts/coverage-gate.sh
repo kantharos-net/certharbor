@@ -2,10 +2,10 @@
 # coverage-gate.sh, coverage gate for certharbor (backend and frontend).
 #
 # Usage:
-#   ./.github/scripts/coverage-gate.sh backend|frontend
+#   ./.github/scripts/coverage-gate.sh backend|frontend|db-integration
 #
 # The floors live in one place, .github/coverage-floors.env (BACKEND_FLOOR,
-# FRONTEND_FLOOR). Raising a floor is a one-line edit to that file. The
+# FRONTEND_FLOOR, DB_INTEGRATION_FLOOR). Raising a floor is a one-line edit to that file. The
 # Makefile targets (coverage-backend, coverage-frontend, coverage) and CI both
 # call this script, nothing else carries a number.
 #
@@ -27,6 +27,12 @@
 #           Which files count is decided in frontend/vite.config.ts. Prints
 #           per-directory and total figures.
 #
+# db-integration: reads $DB_INTEGRATION_PROFILE (default
+#           backend/coverage-db-integration.out), made by `go test
+#           -tags=integration -coverpkg=./db ./db` against Postgres. The db
+#           package is excluded from the unit profile and gated here instead,
+#           so no exclusions apply.
+#
 # Overrides, for proving the gate by hand: COVERAGE_FLOORS_FILE,
 # COVERAGE_EXCLUDE_FILE.
 
@@ -47,7 +53,8 @@ side="${1:-}"
 case "$side" in
 backend) key=BACKEND_FLOOR ;;
 frontend) key=FRONTEND_FLOOR ;;
-*) fail "usage: coverage-gate.sh backend|frontend" ;;
+db-integration) key=DB_INTEGRATION_FLOOR ;;
+*) fail "usage: coverage-gate.sh backend|frontend|db-integration" ;;
 esac
 
 [ -f "$FLOORS_FILE" ] || fail "floors file $FLOORS_FILE not found"
@@ -90,6 +97,20 @@ report_backend() {
     [ -n "$total" ] || fail "could not parse total coverage from $profile"
 }
 
+report_db_integration() {
+    local profile="${DB_INTEGRATION_PROFILE:-$ROOT/backend/coverage-db-integration.out}"
+    [ -f "$profile" ] || fail "profile $profile not found, run make coverage-db-integration"
+    echo "[coverage-gate] db integration per-file statement coverage (certharbor/db, no exclusions):"
+    awk 'NR > 1 {
+        split($1, a, ":"); f = a[1]
+        stmts[f] += $2; if ($3 > 0) cov[f] += $2
+    }
+    END { for (k in stmts) printf "  %-40s %6.1f%%  (%d/%d)\n", k, 100 * cov[k] / stmts[k], cov[k], stmts[k] }' \
+        "$profile" | sort
+    total="$(cd "$ROOT/backend" && go tool cover -func="$profile" | awk '/^total:/ { gsub(/%/, "", $3); print $3 }')"
+    [ -n "$total" ] || fail "could not parse total coverage from $profile"
+}
+
 report_frontend() {
     local summary="${FRONTEND_SUMMARY:-$ROOT/frontend/coverage/coverage-summary.json}"
     [ -f "$summary" ] || fail "summary $summary not found, run make coverage-frontend"
@@ -120,7 +141,7 @@ console.log(t.pct);
 }
 
 total=""
-"report_$side"
+"report_${side//-/_}"
 [ -n "$total" ] || fail "no total coverage computed"
 
 echo "[coverage-gate] $side total coverage: ${total}%  (floor: ${floor}%)"

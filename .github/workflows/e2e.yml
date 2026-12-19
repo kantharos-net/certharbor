@@ -140,6 +140,12 @@ jobs:
           } >> .env
           chmod 644 secrets/*
 
+      - name: Let the oidc overlay's defaults win over .env.example
+        if: github.event_name == 'workflow_dispatch' && contains(inputs.overlays, 'oidc')
+        # compose gives .env precedence over the ${VAR:-default} in the overlay,
+        # and .env.example pins OIDC_ENABLED=false and placeholder IdP values.
+        run: sed -i -E '/^(OIDC_[A-Z_]+|LOCAL_LOGIN_ENABLED)=/d' .env
+
       - name: Bring up the stack
         run: docker compose -f docker-compose.yml -f test/e2e/compose.e2e-image.yml up -d --wait
 

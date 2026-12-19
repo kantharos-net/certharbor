@@ -5,7 +5,6 @@ import (
 	"crypto/ecdsa"
 	"crypto/rsa"
 	"crypto/x509"
-	"database/sql"
 	"encoding/pem"
 	"fmt"
 	"io"
@@ -17,10 +16,9 @@ import (
 	"time"
 
 	"certharbor/config"
+	datastore "certharbor/internal/store"
 	"certharbor/models"
 	"certharbor/stepca"
-
-	appdb "certharbor/db"
 )
 
 // IssuePolicy holds the resolved certificate template and duration for issuance.
@@ -332,7 +330,7 @@ func getCertKeyType(certPath string) string {
 	}
 }
 
-func scanExistingCerts(certsDir string, d *sql.DB) []map[string]string {
+func scanExistingCerts(certsDir string, d datastore.CertStore) []map[string]string {
 	var found []map[string]string
 	// best-effort filesystem scan; individual walk errors are handled inside the closure
 	_ = filepath.WalkDir(certsDir, func(path string, de os.DirEntry, err error) error {
@@ -351,7 +349,7 @@ func scanExistingCerts(certsDir string, d *sql.DB) []map[string]string {
 			if e != nil || serial == "" {
 				return nil
 			}
-			c, _ := appdb.GetCertBySerial(d, serial)
+			c, _ := d.GetCertBySerial(serial)
 			if c == nil {
 				found = append(found, map[string]string{
 					"name": name, "cert_path": path, "key_path": keyPath,
@@ -433,17 +431,17 @@ func (h *Handler) IssueCertificate(ctx context.Context, username, role, name, do
 		return nil, fmt.Errorf("issue certificate: %w", err)
 	}
 	issued, expires, serial, _ := parseCertDates(certPath)
-	if err := appdb.InsertCert(h.db, &models.Certificate{
+	if err := h.dataStore().InsertCert(&models.Certificate{
 		Name: name, Domain: domain, CertPath: certPath, KeyPath: keyPath,
 		IssuedAt: issued, ExpiresAt: expires, Serial: serial, KeyType: policy.KeyType,
 		IssueDuration: policy.Duration, // stored so a later renew can reuse it
 	}); err != nil {
 		return nil, fmt.Errorf("database write error: %w", err)
 	}
-	_ = appdb.InsertHistory(h.db, "issue", name, domain,
+	_ = h.dataStore().InsertHistory("issue", name, domain,
 		fmt.Sprintf("Template: %s, type: %s, duration: %s", policy.Template, policy.KeyType, policy.Duration), username, role)
 
-	row, err := appdb.GetCertByName(h.db, name)
+	row, err := h.dataStore().GetCertByName(name)
 	if err != nil || row == nil {
 		return nil, err
 	}
@@ -455,7 +453,7 @@ func (h *Handler) IssueCertificate(ctx context.Context, username, role, name, do
 // certificate, which the caller maps to 404; FetchCertificateDetail
 // (cert_details.go) establishes the same convention for the same reason.
 func (h *Handler) RenewCertificate(ctx context.Context, username, role string, id int) (*CertificateSummary, error) {
-	c, err := appdb.GetCert(h.db, id)
+	c, err := h.dataStore().GetCert(id)
 	if err != nil || c == nil {
 		return nil, err
 	}
@@ -487,16 +485,16 @@ func (h *Handler) RenewCertificate(ctx context.Context, username, role string, i
 	}
 
 	issued, expires, serial, _ := parseCertDates(c.CertPath)
-	if err := appdb.InsertCert(h.db, &models.Certificate{
+	if err := h.dataStore().InsertCert(&models.Certificate{
 		Name: c.Name, Domain: c.Domain, CertPath: c.CertPath, KeyPath: c.KeyPath,
 		IssuedAt: issued, ExpiresAt: expires, Serial: serial, KeyType: keyType,
 		IssueDuration: duration,
 	}); err != nil {
 		return nil, fmt.Errorf("database write error: %w", err)
 	}
-	_ = appdb.InsertHistory(h.db, "renew", c.Name, c.Domain, "Renewal, type: "+keyType, username, role)
+	_ = h.dataStore().InsertHistory("renew", c.Name, c.Domain, "Renewal, type: "+keyType, username, role)
 
-	row, err := appdb.GetCertByName(h.db, c.Name)
+	row, err := h.dataStore().GetCertByName(c.Name)
 	if err != nil || row == nil {
 		return nil, err
 	}
@@ -507,7 +505,7 @@ func (h *Handler) RenewCertificate(ctx context.Context, username, role string, i
 // RevokeCertificate is Revoke's data half. Returns (nil, nil) when id names
 // no certificate, same 404 convention as RenewCertificate.
 func (h *Handler) RevokeCertificate(ctx context.Context, username, role string, id int) (*CertificateSummary, error) {
-	c, err := appdb.GetCert(h.db, id)
+	c, err := h.dataStore().GetCert(id)
 	if err != nil || c == nil {
 		return nil, err
 	}
@@ -523,12 +521,12 @@ func (h *Handler) RevokeCertificate(ctx context.Context, username, role string, 
 		return nil, fmt.Errorf("revoke certificate: %w", revokeErr)
 	}
 
-	if err := appdb.UpdateCertStatus(h.db, c.ID, "revoked"); err != nil {
+	if err := h.dataStore().UpdateCertStatus(c.ID, "revoked"); err != nil {
 		return nil, fmt.Errorf("database write error: %w", err)
 	}
-	_ = appdb.InsertHistory(h.db, "revoke", c.Name, c.Domain, "Revoked (CRL)", username, role)
+	_ = h.dataStore().InsertHistory("revoke", c.Name, c.Domain, "Revoked (CRL)", username, role)
 
-	row, err := appdb.GetCert(h.db, c.ID)
+	row, err := h.dataStore().GetCert(c.ID)
 	if err != nil || row == nil {
 		return nil, err
 	}
@@ -554,7 +552,7 @@ type ImportCandidate struct {
 // response-writing to separate it from (R23's observed-cost record, Phase
 // 4: cheapest operation in this batch, same shape as ListCertificateSummaries).
 func (h *Handler) ImportCandidates() []ImportCandidate {
-	found := scanExistingCerts(h.cfg.CertsDir, h.db)
+	found := scanExistingCerts(h.cfg.CertsDir, h.dataStore())
 	out := make([]ImportCandidate, 0, len(found))
 	for _, item := range found {
 		out = append(out, ImportCandidate{Name: item["name"], CertFile: item["cert_path"], KeyFile: item["key_path"]})
@@ -599,15 +597,15 @@ func (h *Handler) ImportCertificateUpload(username, role, name, domain string, c
 		return nil, NewValidationError("failed to read certificate")
 	}
 	kt := getCertKeyType(certPath)
-	if err := appdb.InsertCert(h.db, &models.Certificate{
+	if err := h.dataStore().InsertCert(&models.Certificate{
 		Name: name, Domain: domain, CertPath: certPath, KeyPath: keyPath,
 		IssuedAt: issued, ExpiresAt: expires, Serial: serial, KeyType: kt,
 	}); err != nil {
 		return nil, NewValidationError("certificate already exists in database")
 	}
-	_ = appdb.InsertHistory(h.db, "import", name, domain, "Upload from PC, type: "+kt, username, role)
+	_ = h.dataStore().InsertHistory("import", name, domain, "Upload from PC, type: "+kt, username, role)
 
-	row, err := appdb.GetCertByName(h.db, name)
+	row, err := h.dataStore().GetCertByName(name)
 	if err != nil || row == nil {
 		return nil, err
 	}
@@ -649,15 +647,15 @@ func (h *Handler) ImportCertificateByPath(username, role, name, domain, rawCertP
 
 	issued, expires, serial, _ := parseCertDates(certPath)
 	kt := getCertKeyType(certPath)
-	if err := appdb.InsertCert(h.db, &models.Certificate{
+	if err := h.dataStore().InsertCert(&models.Certificate{
 		Name: name, Domain: domain, CertPath: certPath, KeyPath: keyPath,
 		IssuedAt: issued, ExpiresAt: expires, Serial: serial, KeyType: kt,
 	}); err != nil {
 		return nil, NewValidationError("certificate already exists in database")
 	}
-	_ = appdb.InsertHistory(h.db, "import", name, domain, "Manual path", username, role)
+	_ = h.dataStore().InsertHistory("import", name, domain, "Manual path", username, role)
 
-	row, err := appdb.GetCertByName(h.db, name)
+	row, err := h.dataStore().GetCertByName(name)
 	if err != nil || row == nil {
 		return nil, err
 	}

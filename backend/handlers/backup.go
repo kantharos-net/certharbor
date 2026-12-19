@@ -15,14 +15,11 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 	"time"
-
-	appdb "certharbor/db"
 )
 
 // PGDumpTimeout is the longest operation any handler runs. It is exported so
@@ -180,7 +177,7 @@ func (h *Handler) AuditBackupCreate(r *http.Request, username, id string) {
 	if r == nil || username == "" {
 		return
 	}
-	_ = appdb.LogAuth(h.db, username, clientIP(r), true, auditPrefix+"backup.create id="+id)
+	_ = h.dataStore().LogAuth(username, clientIP(r), true, auditPrefix+"backup.create id="+id)
 }
 
 // copyFile copies src to dest, creating dest with 0600 permissions: a
@@ -316,7 +313,7 @@ func (h *Handler) writePGDump(ctx context.Context, path string) error {
 
 	args := []string{"-h", info.host, "-p", info.port, "-U", info.user, "-d", info.db, "--no-owner", "--no-privileges"}
 	//nolint:gosec // G204: pg_dump is a known binary; args are DB connection params from config, not user input
-	cmd := exec.CommandContext(timeoutCtx, "pg_dump", args...)
+	cmd := commandContext(timeoutCtx, "pg_dump", args...)
 	// Pass PGPASSFILE rather than PGPASSWORD to keep the password off /proc.
 	env := make([]string, 0, len(os.Environ())+1)
 	for _, e := range os.Environ() {

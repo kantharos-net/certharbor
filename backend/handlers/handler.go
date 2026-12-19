@@ -23,8 +23,6 @@ import (
 	gooidc "github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gorilla/sessions"
 	"golang.org/x/oauth2"
-
-	appdb "certharbor/db"
 )
 
 // StartedAt records the time the server process started (set in main).
@@ -100,7 +98,7 @@ func (h *Handler) Store() *sessions.CookieStore { return h.store }
 // database only through handlers), so this wraps db.BumpSessionEpoch for
 // logout's server-side revocation.
 func (h *Handler) BumpSessionEpoch(userID int) error {
-	return appdb.BumpSessionEpoch(h.db, userID)
+	return h.dataStore().BumpSessionEpoch(userID)
 }
 
 // Cfg exposes the loaded configuration to backend/api.
@@ -110,7 +108,7 @@ func (h *Handler) Cfg() *config.Config { return h.cfg }
 // rather than in api/ so that package can enforce a role without importing
 // certharbor/models, which Section 2's depguard allowlist forbids.
 func (h *Handler) UserLoader() middleware.UserLoader {
-	return func(id int) (*models.User, error) { return appdb.GetUserByID(h.db, id) }
+	return func(id int) (*models.User, error) { return h.dataStore().GetUserByID(id) }
 }
 
 // NewWithFS creates a Handler. The assets parameter is retained for caller
@@ -244,7 +242,7 @@ func (h *Handler) sessionInfo(r *http.Request) *models.SessionInfo {
 	role, _ := s.Values["role"].(string)
 	theme := "dark"
 	if id > 0 {
-		if u, err := appdb.GetUserByID(h.db, id); err == nil && u != nil && u.Theme != "" {
+		if u, err := h.dataStore().GetUserByID(id); err == nil && u != nil && u.Theme != "" {
 			theme = u.Theme
 		}
 	}

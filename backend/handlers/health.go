@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -32,12 +31,12 @@ func (h *Handler) Readiness(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	dbStatus := "ok"
-	if h.db == nil {
+	if !h.hasStore() {
 		dbStatus = "unavailable"
 	} else {
 		dbCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
-		if err := h.db.PingContext(dbCtx); err != nil {
+		if err := h.dataStore().Ping(dbCtx); err != nil {
 			dbStatus = "unreachable"
 		}
 	}
@@ -242,7 +241,7 @@ func (h *Handler) preflight(ctx context.Context) ([]HealthCheck, HealthSummary) 
 		checks = append(checks, HealthCheck{Name: name, Status: status, Detail: detail, Critical: true})
 	}
 
-	if err := h.db.PingContext(ctx); err != nil {
+	if err := h.dataStore().Ping(ctx); err != nil {
 		addCritical("PostgreSQL", "err", err.Error())
 	} else {
 		addCritical("PostgreSQL", "ok", "database connection is alive")
@@ -558,7 +557,7 @@ func runCheck(ctx context.Context, timeout time.Duration, name string, args ...s
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	//nolint:gosec // G204: callers pass fixed binary names ("df"); not user-controlled
-	cmd := exec.CommandContext(cctx, name, args...)
+	cmd := commandContext(cctx, name, args...)
 	out, err := cmd.CombinedOutput()
 	if cctx.Err() == context.DeadlineExceeded {
 		return out, fmt.Errorf("timeout after %s", timeout)

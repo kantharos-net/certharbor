@@ -220,7 +220,7 @@ func runAdminConsoleCommand(ctx context.Context, c *adminConsoleCommand, ca step
 	}
 
 	//nolint:gosec // command name+args come from a fixed server-side allowlist; user only supplies an id
-	cmd := exec.CommandContext(cctx, c.Name, c.Args...)
+	cmd := commandContext(cctx, c.Name, c.Args...)
 	cmd.Dir = "/opt/certharbor"
 
 	out, err := cmd.CombinedOutput()

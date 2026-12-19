@@ -96,6 +96,11 @@ type NotificationStore interface {
 	NotificationEventExists(ctx context.Context, eventKey string) bool
 }
 
+// HealthStore covers liveness probing of the backing database.
+type HealthStore interface {
+	Ping(ctx context.Context) error
+}
+
 // Store is every per-domain interface together. Handlers hold a Store; code
 // that needs one slice of it should accept the narrower interface.
 type Store interface {
@@ -105,4 +110,5 @@ type Store interface {
 	AuditStore
 	ACMEStore
 	NotificationStore
+	HealthStore
 }

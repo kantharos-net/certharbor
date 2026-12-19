@@ -1,3 +1,4 @@
+//nolint:bodyclose // every response is closed via t.Cleanup inside doRequest
 package api_test
 
 import (
@@ -67,17 +68,17 @@ func TestACME_ListPaginatesAndStoreError(t *testing.T) {
 	seedACME(t, s, 2, "b.example.com")
 	c := s.clientFor(t, "manager")
 
-	resp := s.send(t, c, http.MethodGet, "/api/v1/acme/certificates?pageSize=1&page=2") //nolint:bodyclose // closed via t.Cleanup inside doRequest
+	resp := s.send(t, c, http.MethodGet, "/api/v1/acme/certificates?pageSize=1&page=2")
 	wantStatus(t, resp, http.StatusOK)
 	body := decodeJSON(t, resp)
 	items, _ := body["items"].([]any)
 	if len(items) != 1 || items[0].(map[string]any)["domain"] != "b.example.com" {
 		t.Fatalf("page 2 = %v, want b.example.com", items)
 	}
-	wantStatus(t, s.send(t, c, http.MethodGet, "/api/v1/acme/certificates?page=200&pageSize=200"), http.StatusUnprocessableEntity) //nolint:bodyclose // closed via t.Cleanup inside doRequest
+	wantStatus(t, s.send(t, c, http.MethodGet, "/api/v1/acme/certificates?page=200&pageSize=200"), http.StatusUnprocessableEntity)
 
 	s.Store.FailOn("GetACMECerts", errors.New("boom"))
-	wantStatus(t, s.send(t, c, http.MethodGet, "/api/v1/acme/certificates"), http.StatusInternalServerError) //nolint:bodyclose // closed via t.Cleanup inside doRequest
+	wantStatus(t, s.send(t, c, http.MethodGet, "/api/v1/acme/certificates"), http.StatusInternalServerError)
 }
 
 func TestACME_OptionsReflectSettings(t *testing.T) {

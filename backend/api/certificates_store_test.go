@@ -1,3 +1,4 @@
+//nolint:bodyclose // every response is closed via t.Cleanup inside doRequest
 package api_test
 
 import (

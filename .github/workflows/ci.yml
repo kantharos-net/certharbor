@@ -466,16 +466,105 @@ jobs:
             *) echo "correctly rejected: $VERSION does not contain $SHORT_SHA" ;;
           esac
 
+  # Contract tier (docs/testing.md). Runs the same gates a developer runs with
+  # `make contract`: spec drift, TestRoleMatrix, TestNoSecretShapedPropertiesInSpec,
+  # TestSpec*, the breaking-change ledger, the TS client build and check:sdk-surface.
+  # The existing client, frontend, client-ruby and contract-negative jobs stay as
+  # the per-gate CI mapping for the rest of the tier (see docs/testing.md).
+  contract:
+    name: Contract tier
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache: true
+          cache-dependency-path: backend/go.sum
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Install oasdiff
+        run: go install github.com/oasdiff/oasdiff@v1.11.7
+
+      - name: make contract
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: make contract CONTRACT_BASE="${BASE_SHA:-origin/main}"
+
+  # The full tier adds Ruby, Java and the negative proof. Those already run as
+  # path-filtered jobs (client-ruby, contract-negative, client-java.yml); this
+  # job is the unfiltered run on main, tags and manual dispatch.
+  contract-full:
+    name: Contract tier (full)
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache: true
+          cache-dependency-path: backend/go.sum
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+          working-directory: clients/ruby
+
+      - name: Install oasdiff
+        run: go install github.com/oasdiff/oasdiff@v1.11.7
+
+      - name: make contract-full
+        env:
+          BASE_SHA: ${{ github.event.before }}
+        run: make contract-full CONTRACT_BASE="${BASE_SHA:-origin/main}"
+
   ci-gate:
     name: CI gate
     runs-on: ubuntu-latest
-    needs: [build-test-lint, integration, client, frontend, origin]
+    needs: [build-test-lint, integration, client, frontend, origin, contract, client-ruby, contract-negative]
     if: always()
     steps:
       - name: All required jobs succeeded
+        # skipped counts as a pass: a job may be skipped when its relevance filter
+        # finds nothing to check. contract-full is deliberately not a need, since it
+        # never runs on pull requests.
         run: |
           for r in "${{ needs.build-test-lint.result }}" "${{ needs.integration.result }}" \
                    "${{ needs.client.result }}" "${{ needs.frontend.result }}" \
-                   "${{ needs.origin.result }}"; do
-            [ "$r" = success ] || { echo "::error::a required job did not succeed ($r)"; exit 1; }
+                   "${{ needs.origin.result }}" "${{ needs.contract.result }}" \
+                   "${{ needs.client-ruby.result }}" "${{ needs.contract-negative.result }}"; do
+            case "$r" in
+              success|skipped) ;;
+              *) echo "::error::a required job did not succeed ($r)"; exit 1 ;;
+            esac
           done

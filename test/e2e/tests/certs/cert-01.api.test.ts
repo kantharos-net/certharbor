@@ -7,6 +7,7 @@ import {
 } from "@kantharos-net/certharbor-client";
 import { logs } from "../../helpers/compose.js";
 import { ApiSession, authedClient, blobText } from "../../helpers/apiClient.js";
+import { assertMatchesSpec } from "../../helpers/contract.js";
 import { assertKeyPairs, dnsNames, expectedKey, keyDetails } from "../../helpers/certs.js";
 import { parsePEM, validityMs } from "../../helpers/openssl.js";
 import { FIXTURE_USERS } from "../../fixtures/test.js";
@@ -87,6 +88,7 @@ test.describe.serial("E2E-CERT-01: issuance matrix", { tag: "@pr" }, () => {
       // the same query the certificates page issues.
       const listed = await manager.call(() => listCertificates({ query: { q: row.name } }));
       expect(listed.error, `GET /api/v1/certificates?q=${row.name}`).toBeUndefined();
+      assertMatchesSpec("get", "/api/v1/certificates", 200, listed.data);
       const match = (listed.data?.items ?? []).find((c: { id: number }) => c.id === summary.id);
       expect(match, `${row.name} appears in its own list query`).toBeTruthy();
 

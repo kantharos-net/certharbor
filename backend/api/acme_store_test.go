@@ -1,6 +1,8 @@
 package api_test
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"net/http"
 	"os"
@@ -9,10 +11,32 @@ import (
 	"testing"
 	"time"
 
-	"certharbor/internal/testutil"
+	"certharbor/acme"
 	"certharbor/models"
 	"certharbor/stepca"
 )
+
+// gateIssuer blocks every Issue call until the test ends. The handlers issue
+// in a background goroutine that mutates the stored row, and FakeStore hands
+// out its row pointers, so letting it finish mid-test would race the
+// response-building reads. started reports each call as it begins.
+type gateIssuer struct {
+	started chan string
+	release chan struct{}
+}
+
+func newGateIssuer(t *testing.T) *gateIssuer {
+	t.Helper()
+	g := &gateIssuer{started: make(chan string, 8), release: make(chan struct{})}
+	t.Cleanup(func() { close(g.release) })
+	return g
+}
+
+func (g *gateIssuer) Issue(_ context.Context, cfg *acme.ACMEConfig) (*acme.ACMEResult, error) {
+	g.started <- cfg.Domain
+	<-g.release
+	return nil, errors.New("gate released")
+}
 
 func seedACME(t *testing.T, s *storeServer, id int, domain string) *models.ACMECertificate {
 	t.Helper()
@@ -43,17 +67,17 @@ func TestACME_ListPaginatesAndStoreError(t *testing.T) {
 	seedACME(t, s, 2, "b.example.com")
 	c := s.clientFor(t, "manager")
 
-	resp := s.send(t, c, http.MethodGet, "/api/v1/acme/certificates?pageSize=1&page=2")
+	resp := s.send(t, c, http.MethodGet, "/api/v1/acme/certificates?pageSize=1&page=2") //nolint:bodyclose // closed via t.Cleanup inside doRequest
 	wantStatus(t, resp, http.StatusOK)
 	body := decodeJSON(t, resp)
 	items, _ := body["items"].([]any)
 	if len(items) != 1 || items[0].(map[string]any)["domain"] != "b.example.com" {
 		t.Fatalf("page 2 = %v, want b.example.com", items)
 	}
-	wantStatus(t, s.send(t, c, http.MethodGet, "/api/v1/acme/certificates?page=200&pageSize=200"), http.StatusUnprocessableEntity)
+	wantStatus(t, s.send(t, c, http.MethodGet, "/api/v1/acme/certificates?page=200&pageSize=200"), http.StatusUnprocessableEntity) //nolint:bodyclose // closed via t.Cleanup inside doRequest
 
 	s.Store.FailOn("GetACMECerts", errors.New("boom"))
-	wantStatus(t, s.send(t, c, http.MethodGet, "/api/v1/acme/certificates"), http.StatusInternalServerError)
+	wantStatus(t, s.send(t, c, http.MethodGet, "/api/v1/acme/certificates"), http.StatusInternalServerError) //nolint:bodyclose // closed via t.Cleanup inside doRequest
 }
 
 func TestACME_OptionsReflectSettings(t *testing.T) {
@@ -76,7 +100,7 @@ func TestACME_OptionsReflectSettings(t *testing.T) {
 
 func TestACME_CreateReturns201AndIssuesInBackground(t *testing.T) {
 	s := newStoreServer(t)
-	issuer := &testutil.FakeIssuer{}
+	issuer := newGateIssuer(t)
 	s.H.SetIssuer(issuer)
 	c := s.clientFor(t, "manager")
 
@@ -86,12 +110,13 @@ func TestACME_CreateReturns201AndIssuesInBackground(t *testing.T) {
 	if body["domain"] != "new.example.com" || body["autoRenew"] != true {
 		t.Fatalf("create body = %v", body)
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for len(issuer.Calls()) == 0 && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if got := issuer.Calls(); len(got) != 1 || got[0].Domain != "new.example.com" {
-		t.Fatalf("issuer calls = %v, want one for new.example.com", got)
+	select {
+	case got := <-issuer.started:
+		if got != "new.example.com" {
+			t.Fatalf("issuer asked for %q, want new.example.com", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("background issuance never started")
 	}
 
 	// Duplicate domain, allowed-suffix violation: validation errors.
@@ -103,7 +128,7 @@ func TestACME_CreateReturns201AndIssuesInBackground(t *testing.T) {
 func TestACME_RenewDeletePatch(t *testing.T) {
 	s := newStoreServer(t)
 	useRealMissingRowSemantics(s)
-	s.H.SetIssuer(&testutil.FakeIssuer{})
+	s.H.SetIssuer(newGateIssuer(t))
 	seedACME(t, s, 1, "a.example.com")
 	c := s.clientFor(t, "manager")
 
@@ -296,8 +321,8 @@ func TestBackups_CreateListDownload(t *testing.T) {
 	if resp.Header.Get("Content-Type") != "application/gzip" || !strings.Contains(resp.Header.Get("Content-Disposition"), id+".tgz") {
 		t.Fatalf("download headers = %v", resp.Header)
 	}
-	want, _ := os.ReadFile(filepath.Join(s.Dir, id+".tgz"))
-	if got := readBody(t, resp); len(got) == 0 || string(got) != string(want) {
+	want, _ := os.ReadFile(filepath.Join(s.Dir, id+".tgz")) //nolint:gosec // G304: test temp dir plus a server-minted id
+	if got := readBody(t, resp); len(got) == 0 || !bytes.Equal(got, want) {
 		t.Fatalf("downloaded bundle differs from the stored file")
 	}
 

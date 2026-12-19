@@ -42,8 +42,8 @@ interface DashboardBody {
 }
 interface ProfileBody {
   username: string;
-  displayName: string;
-  email: string;
+  displayName?: string;
+  email?: string;
   theme: string;
 }
 interface HistoryPageBody {
@@ -100,8 +100,8 @@ test.describe.serial("dashboard, history, provisioners and profile pages", { tag
       await page.goto(spa("/profile"));
       await expect(page.getByTestId("page-profile")).toBeVisible();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Profile");
-      await expect(page.getByLabel("Display name")).toHaveValue(api.displayName);
-      await expect(page.getByLabel("Email")).toHaveValue(api.email);
+      await expect(page.getByLabel("Display name")).toHaveValue(api.displayName ?? "");
+      await expect(page.getByLabel("Email")).toHaveValue(api.email ?? "");
       const dark = page.getByLabel("Dark theme");
       if (api.theme === "dark") await expect(dark).toBeChecked();
       else await expect(dark).not.toBeChecked();

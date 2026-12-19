@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"testing"
+	"time"
 )
 
 // TestLoad_Defaults verifies that Load returns sane defaults when no env vars
@@ -267,4 +268,27 @@ func TestGetEnvOrFile(t *testing.T) {
 			t.Errorf("SecretKey on bad path: got %q", cfg.SecretKey)
 		}
 	})
+}
+
+func TestGetEnvDuration(t *testing.T) {
+	const key = "CFG_TEST_DURATION"
+	def := 7 * time.Minute
+	cases := []struct {
+		name, val string
+		want      time.Duration
+	}{
+		{"unset", "", def},
+		{"valid", "90s", 90 * time.Second},
+		{"unparseable falls back", "soon", def},
+		{"zero falls back", "0s", def},
+		{"negative falls back", "-5m", def},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv(key, c.val)
+			if got := getEnvDuration(key, def); got != c.want {
+				t.Fatalf("got %v want %v", got, c.want)
+			}
+		})
+	}
 }

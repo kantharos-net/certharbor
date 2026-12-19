@@ -49,8 +49,13 @@ test("E2E-PROF-01: profile edits and theme persist across reload, and a password
 
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Password").fill(oldPassword);
+  const rejected = page.waitForResponse((r) => r.url().endsWith("/api/v1/session") && r.request().method() === "POST");
   await page.getByRole("button", { name: /Sign In/ }).click();
-  await expect(page.getByTestId("page-dashboard")).toHaveCount(0);
+  expect((await rejected).status(), "the old password no longer signs in").toBe(401);
+  await expect(page.getByTestId("page-login")).toBeVisible();
 
-  await signInViaUi(page, { username, password: newPassword });
+  await page.getByLabel("Password").fill(newPassword);
+  await page.getByRole("button", { name: /Sign In/ }).click();
+  // The SPA returns a signed-out user to the page they left, not the dashboard.
+  await expect(page.getByTestId("page-profile")).toBeVisible();
 });

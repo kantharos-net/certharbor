@@ -44,12 +44,12 @@ func useFakeExec(t *testing.T, f *fakeExec) {
 
 // TestHelperProcess is the child side of useFakeExec; it is a no-op when run
 // as an ordinary test.
-func TestHelperProcess(t *testing.T) {
+func TestHelperProcess(_ *testing.T) {
 	if os.Getenv("GO_WANT_HELPER_PROCESS") != "1" {
 		return
 	}
-	fmt.Fprint(os.Stdout, os.Getenv("HELPER_STDOUT"))
-	fmt.Fprint(os.Stderr, os.Getenv("HELPER_STDERR"))
+	_, _ = fmt.Fprint(os.Stdout, os.Getenv("HELPER_STDOUT"))
+	_, _ = fmt.Fprint(os.Stderr, os.Getenv("HELPER_STDERR"))
 	if os.Getenv("HELPER_SLEEP") == "true" {
 		select {}
 	}

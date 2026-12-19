@@ -62,7 +62,7 @@ func serveReady(t *testing.T, status int) (url, rootPEMPath string) {
 func readyBody(t *testing.T, h *Handler) (int, map[string]string) {
 	t.Helper()
 	rr := httptest.NewRecorder()
-	h.Readiness(rr, httptest.NewRequest(http.MethodGet, "/ready", nil))
+	h.Readiness(rr, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/ready", nil))
 	var body map[string]string
 	if err := json.Unmarshal(rr.Body.Bytes(), &body); err != nil {
 		t.Fatalf("body %q: %v", rr.Body.String(), err)
@@ -199,7 +199,7 @@ func newOpsLayout(t *testing.T, caJSON string) *opsLayout {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(dst, b, 0o600); err != nil {
+		if err := os.WriteFile(dst, b, 0o600); err != nil { //nolint:gosec // G703: test fixture path under t.TempDir
 			t.Fatal(err)
 		}
 	}
@@ -355,7 +355,7 @@ func TestCAChain_DetectsExpiredAndMismatchedCertificates(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(filepath.Dir(l.cfg.RootCert), "intermediate_ca.crt"), b, 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(filepath.Dir(l.cfg.RootCert), "intermediate_ca.crt"), b, 0o600); err != nil { //nolint:gosec // G703: test fixture path under t.TempDir
 			t.Fatal(err)
 		}
 		checks, _ := l.handler(t, &storefake.FakeStore{}, &testutil.FakeCA{}).CAIntegrity(context.Background())
@@ -364,8 +364,8 @@ func TestCAChain_DetectsExpiredAndMismatchedCertificates(t *testing.T) {
 	})
 	t.Run("leaf presented as root is not a CA", func(t *testing.T) {
 		l := newOpsLayout(t, goodCAJSON)
-		b, _ := os.ReadFile(l.cfg.SSLCert) //nolint:gosec // G304: test fixture path
-		if err := os.WriteFile(l.cfg.RootCert, b, 0o600); err != nil {
+		b, _ := os.ReadFile(l.cfg.SSLCert)                             //nolint:gosec // G304: test fixture path
+		if err := os.WriteFile(l.cfg.RootCert, b, 0o600); err != nil { //nolint:gosec // G703: test fixture path under t.TempDir
 			t.Fatal(err)
 		}
 		checks, _ := l.handler(t, &storefake.FakeStore{}, &testutil.FakeCA{}).CAIntegrity(context.Background())

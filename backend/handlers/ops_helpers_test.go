@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,7 +11,7 @@ import (
 // for the given user, built with the handler's own cookie store.
 func sessionRequest(t *testing.T, h *Handler, id int, username, role string) *http.Request {
 	t.Helper()
-	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil)
 	for _, c := range injectSession(t, h.store, map[interface{}]interface{}{"user_id": id, "username": username, "role": role}) {
 		r.AddCookie(c)
 	}

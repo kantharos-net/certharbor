@@ -387,7 +387,7 @@ func TestAuditACMEKeyDownload_WritesPrefixedAuditEntry(t *testing.T) {
 	}
 
 	// Without a session user the audit line is intentionally dropped.
-	r := httptest.NewRequest("GET", "/", nil)
+	r := httptest.NewRequestWithContext(context.Background(), "GET", "/", nil)
 	h.AuditACMEKeyDownload(r, 1, "a.example.com")
 	if len(st.AuthLogs()) != 0 {
 		t.Errorf("anonymous request logged: %+v", st.AuthLogs())

@@ -65,6 +65,7 @@ Several compose overlays exist purely to reach test scenarios the stock stack ca
 | `test/e2e/compose.e2e-fatals.yml` | Turns off `restart: unless-stopped` so an intended crash stays exited and its exit code can be read | `scenario.sh` (`fatals`) |
 | `test/e2e/compose.e2e-fingerprint.yml` | Drops the read-only `step-ca-data` mount so `CA_FINGERPRINT`'s fetch path is actually exercised | `scenario.sh` (`fingerprint`) |
 | `test/e2e/compose.e2e-image.yml` | Runs both `certharbor-control` and `certharbor-console` from the images the CI `image` job already built, instead of `up -d --build` | `e2e.yml`, and `scenario.sh` when `E2E_USE_PREBUILT_IMAGE=1` |
+| `test/e2e/compose.e2e-secrets.yml` | Makes `SECRET_KEY_FILE` and `PROVISIONER_PASSWORD_FILE` overridable so a case can point them at a missing or empty file, and turns off the restart policy | `scenario.sh` (`secrets`) |
 | `test/e2e/compose.e2e-noweb.yml` | Gives `certharbor-console` a profile nothing enables, so nginx never exists for the `infra` tier | `scenario.sh`, every scenario |
 | `test/e2e/compose.e2e-nodeps.yml` | Lets `certharbor-control` start against a stopped step-ca or postgres | `scenario.sh` (`ca-down`, `fatals`) |
 | `test/e2e/compose.e2e-config.yml` | Passes `USE_HTTPS` and `ALLOWED_DOMAIN_SUFFIXES` through, neither of which the stock compose file wires up | the nightly `oidc-mail` leg ([plans/e2e-tests.md](plans/e2e-tests.md), section 2.7.1), not `scenario.sh` |

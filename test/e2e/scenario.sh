@@ -12,7 +12,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 e2e_dir="$repo_root/test/e2e"
 
 usage() {
-  echo "usage: $0 <selfsigned|provided|ca-down|fingerprint|fatals>" >&2
+  echo "usage: $0 <selfsigned|provided|ca-down|fingerprint|fatals|secrets|restart>" >&2
   exit 2
 }
 [[ -n "$scenario" ]] || usage
@@ -28,8 +28,10 @@ case "$scenario" in
   selfsigned)  overrides="";                                            filter='E2E-BOOT-04' ;;
   provided)    overrides="";                                            filter='E2E-BOOT-03' ;;
   ca-down)     overrides="test/e2e/compose.e2e-nodeps.yml";             filter='E2E-BOOT-02|E2E-BOOT-09' ;;
-  fingerprint) overrides="test/e2e/compose.e2e-fingerprint.yml";        filter='E2E-BOOT-01|E2E-BOOT-05|E2E-BOOT-06' ;;
+  fingerprint) overrides="test/e2e/compose.e2e-fingerprint.yml";        filter='E2E-BOOT-01|E2E-BOOT-05|E2E-BOOT-06|E2E-BOOT-12' ;;
   fatals)      overrides="test/e2e/compose.e2e-fatals.yml:test/e2e/compose.e2e-nodeps.yml"; filter='E2E-BOOT-07' ;;
+  secrets)     overrides="test/e2e/compose.e2e-secrets.yml";            filter='E2E-BOOT-10' ;;
+  restart)     overrides="";                                            filter='E2E-BOOT-11' ;;
   *)           usage ;;
 esac
 

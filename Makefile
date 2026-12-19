@@ -344,7 +344,7 @@ e2e-quick: ## Alias for make e2e TIER=smoke
 
 .PHONY: e2e-bootstrap
 e2e-bootstrap: ## Run one bootstrap scenario: make e2e-bootstrap SCENARIO=fingerprint
-	@test -n "$(SCENARIO)" || { echo "usage: make e2e-bootstrap SCENARIO=<selfsigned|provided|ca-down|fingerprint|fatals>"; exit 2; }
+	@test -n "$(SCENARIO)" || { echo "usage: make e2e-bootstrap SCENARIO=<selfsigned|provided|ca-down|fingerprint|fatals|secrets|restart>"; exit 2; }
 	./$(E2E_DIR)/scenario.sh $(SCENARIO)
 
 # Both rate limiters are process-local maps, so a restart clears them, turning

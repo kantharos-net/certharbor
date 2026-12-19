@@ -3,6 +3,7 @@ package handlers
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image/png"
 	"strings"
 	"testing"
@@ -15,10 +16,10 @@ import (
 
 func TestGetMfaStatus(t *testing.T) {
 	h, st := identityHandler(nil)
-	addUser(st, 1, "off", "viewer", goodPassword)
-	pending := addUser(st, 2, "pending", "viewer", goodPassword)
+	addUser(st, 1, "off", "viewer")
+	pending := addUser(st, 2, "pending", "viewer")
 	pending.TOTPPendingSecret = "ABC"
-	on := addUser(st, 3, "on", "viewer", goodPassword)
+	on := addUser(st, 3, "on", "viewer")
 	on.TOTPEnabled = true
 
 	cases := map[int]MfaStatus{1: {}, 2: {PendingEnrollment: true}, 3: {Enabled: true}}
@@ -32,14 +33,14 @@ func TestGetMfaStatus(t *testing.T) {
 		t.Error("missing user must error")
 	}
 	st.FailOn("GetUserByID", errBoom)
-	if _, err := h.GetMfaStatus(1); err != errBoom {
+	if _, err := h.GetMfaStatus(1); !errors.Is(err, errBoom) {
 		t.Errorf("store error not propagated: %v", err)
 	}
 }
 
 func TestMfaEnrollment_StartQRConfirmRoundTrip(t *testing.T) {
 	h, st := identityHandler(nil)
-	addUser(st, 1, "alice", "viewer", goodPassword)
+	addUser(st, 1, "alice", "viewer")
 
 	secret, err := h.StartMfaEnrollment(1)
 	if err != nil || secret == "" {
@@ -97,9 +98,9 @@ func TestMfaEnrollment_StartQRConfirmRoundTrip(t *testing.T) {
 
 func TestMfaEnrollment_ErrorPaths(t *testing.T) {
 	h, st := identityHandler(nil)
-	addUser(st, 1, "alice", "viewer", goodPassword)
+	addUser(st, 1, "alice", "viewer")
 
-	if _, err := h.StartMfaEnrollment(42); err != ErrUserNotFound && err == nil {
+	if _, err := h.StartMfaEnrollment(42); err == nil {
 		t.Errorf("unknown user: %v", err)
 	}
 	if img, err := h.MfaEnrollmentQR(1); img != nil || err != nil {
@@ -116,30 +117,30 @@ func TestMfaEnrollment_ErrorPaths(t *testing.T) {
 	st.Users[1].TOTPPendingSecret = "JBSWY3DPEHPK3PXP"
 	code, _ := totp.GenerateCode("JBSWY3DPEHPK3PXP", time.Now())
 	st.FailOn("EnableUserTOTP", errBoom)
-	if _, err := h.ConfirmMfaEnrollment(reqFrom("203.0.113.9"), 1, code); err != errBoom {
+	if _, err := h.ConfirmMfaEnrollment(reqFrom("203.0.113.9"), 1, code); !errors.Is(err, errBoom) {
 		t.Errorf("enable failure: %v", err)
 	}
 	st.FailOn("EnableUserTOTP", nil)
 	st.FailOn("ReplaceRecoveryCodes", errBoom)
-	if _, err := h.ConfirmMfaEnrollment(reqFrom("203.0.113.9"), 1, code); err != errBoom {
+	if _, err := h.ConfirmMfaEnrollment(reqFrom("203.0.113.9"), 1, code); !errors.Is(err, errBoom) {
 		t.Errorf("recovery code failure: %v", err)
 	}
 	st.FailOn("ReplaceRecoveryCodes", nil)
 	st.Users[1].TOTPEnabled = false // the failed confirm above had already enabled it
 
 	st.FailOn("GetUserByID", errBoom)
-	if _, err := h.StartMfaEnrollment(1); err != errBoom {
+	if _, err := h.StartMfaEnrollment(1); !errors.Is(err, errBoom) {
 		t.Errorf("start lookup failure: %v", err)
 	}
-	if _, err := h.MfaEnrollmentQR(1); err != errBoom {
+	if _, err := h.MfaEnrollmentQR(1); !errors.Is(err, errBoom) {
 		t.Errorf("qr lookup failure: %v", err)
 	}
-	if _, err := h.ConfirmMfaEnrollment(reqFrom("203.0.113.9"), 1, code); err != errBoom {
+	if _, err := h.ConfirmMfaEnrollment(reqFrom("203.0.113.9"), 1, code); !errors.Is(err, errBoom) {
 		t.Errorf("confirm lookup failure: %v", err)
 	}
 	st.FailOn("GetUserByID", nil)
 	st.FailOn("UpdateUserTOTPPending", errBoom)
-	if _, err := h.StartMfaEnrollment(1); err != errBoom {
+	if _, err := h.StartMfaEnrollment(1); !errors.Is(err, errBoom) {
 		t.Errorf("pending write failure: %v", err)
 	}
 }
@@ -147,14 +148,14 @@ func TestMfaEnrollment_ErrorPaths(t *testing.T) {
 func TestDisableMfa(t *testing.T) {
 	h, st := identityHandler(nil)
 	h.SetClock(clock.NewFake(time.Now()))
-	u := addUser(st, 1, "alice", "viewer", goodPassword)
-	secret := "JBSWY3DPEHPK3PXP"
+	u := addUser(st, 1, "alice", "viewer")
+	secret := "JBSWY3DPEHPK3PXP" //nolint:gosec // G101: well-known TOTP test vector
 	u.TOTPEnabled, u.TOTPSecret = true, secret
 	ctx := context.Background()
 	r := reqFrom("203.0.113.9")
 	code, _ := totp.GenerateCode(secret, time.Now())
 
-	if err := h.DisableMfa(ctx, r, 1, "wrong-password", code); err != ErrInvalidCredentials {
+	if err := h.DisableMfa(ctx, r, 1, "wrong-password", code); !errors.Is(err, ErrInvalidCredentials) {
 		t.Fatalf("wrong password: %v", err)
 	}
 	if err := h.DisableMfa(ctx, r, 1, goodPassword, "000000"); err == nil || !isValidation(err) {
@@ -164,7 +165,7 @@ func TestDisableMfa(t *testing.T) {
 		t.Fatal("failed reauth must leave 2FA enabled")
 	}
 	st.FailOn("DisableUserTOTP", errBoom)
-	if err := h.DisableMfa(ctx, r, 1, goodPassword, code); err != errBoom {
+	if err := h.DisableMfa(ctx, r, 1, goodPassword, code); !errors.Is(err, errBoom) {
 		t.Fatalf("store failure: %v", err)
 	}
 	st.FailOn("DisableUserTOTP", nil)
@@ -182,7 +183,7 @@ func TestDisableMfa(t *testing.T) {
 		t.Fatalf("disabling when off: %v", err)
 	}
 	st.FailOn("GetUserByID", errBoom)
-	if err := h.DisableMfa(ctx, r, 1, goodPassword, code); err != errBoom {
+	if err := h.DisableMfa(ctx, r, 1, goodPassword, code); !errors.Is(err, errBoom) {
 		t.Fatalf("lookup failure: %v", err)
 	}
 }
@@ -191,7 +192,7 @@ func TestValidateTOTPWithReplay(t *testing.T) {
 	h, st := identityHandler(nil)
 	clk := clock.NewFake(time.Now())
 	h.SetClock(clk)
-	secret := "JBSWY3DPEHPK3PXP"
+	secret := "JBSWY3DPEHPK3PXP" //nolint:gosec // G101: well-known TOTP test vector
 	code, _ := totp.GenerateCode(secret, time.Now())
 	ctx := context.Background()
 

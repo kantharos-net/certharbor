@@ -48,9 +48,11 @@ func (a fakeAuth) UserByID(id int) (*models.User, error)         { return a.st.G
 func (a fakeAuth) LogAuth(u, ip string, ok bool, reason string) error {
 	return a.st.LogAuth(u, ip, ok, reason)
 }
+
 func (a fakeAuth) SetPasswordHash(id int, hash string) error {
 	return a.st.UpdateUserPassword(id, hash)
 }
+
 func (a fakeAuth) UnusedRecoveryCodes(id int) (map[int]string, error) {
 	return a.st.GetUnusedRecoveryCodes(id)
 }
@@ -58,6 +60,7 @@ func (a fakeAuth) UseRecoveryCode(id int) error { return a.st.UseRecoveryCode(id
 func (a fakeAuth) TOTPLastStep(ctx context.Context, id int) (int64, error) {
 	return a.st.GetTOTPLastStep(ctx, id)
 }
+
 func (a fakeAuth) SetTOTPLastStep(ctx context.Context, id int, s int64) error {
 	return a.st.SetTOTPLastStep(ctx, id, s)
 }
@@ -74,9 +77,9 @@ func identityHandler(cfg *config.Config) (*Handler, *storefake.FakeStore) {
 	return h, st
 }
 
-// addUser seeds an active user with the given plaintext password.
-func addUser(st *storefake.FakeStore, id int, name, role, password string) *models.User {
-	u := &models.User{ID: id, Username: name, Role: role, IsActive: true, PasswordHash: cachedHash(password)}
+// addUser seeds an active user whose password is goodPassword.
+func addUser(st *storefake.FakeStore, id int, name, role string) *models.User {
+	u := &models.User{ID: id, Username: name, Role: role, IsActive: true, PasswordHash: cachedHash(goodPassword)}
 	st.Users[id] = u
 	return u
 }

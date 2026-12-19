@@ -3,6 +3,7 @@ package handlers
 import (
 	"bufio"
 	"context"
+	"errors"
 	"net"
 	"net/url"
 	"strings"
@@ -20,7 +21,7 @@ import (
 func resetHandler(t *testing.T) (*Handler, *storefake.FakeStore, *testutil.FakeMailer) {
 	t.Helper()
 	h, st := identityHandler(&config.Config{PublicBaseURL: "https://certs.example.com", LocalLoginEnabled: true})
-	u := addUser(st, 1, "alice", "viewer", goodPassword)
+	u := addUser(st, 1, "alice", "viewer")
 	u.Email = "alice@example.com"
 	st.Notification = &models.NotificationSettings{SMTPEnabled: true, SMTPHost: "smtp.example.com", SMTPFrom: "ca@example.com"}
 	m := &testutil.FakeMailer{}
@@ -54,7 +55,7 @@ func TestPasswordReset_RequestValidateConfirmRoundTrip(t *testing.T) {
 	}
 	wantAudit(t, st, "Password reset email sent")
 	token := tokenFromMail(t, sent[0].Body)
-	if token == "" || !strings.HasPrefix(sent[0].Body[strings.Index(sent[0].Body, "https://"):], "https://certs.example.com/reset-password?token=") {
+	if token == "" || !strings.Contains(sent[0].Body, "https://certs.example.com/reset-password?token=") {
 		t.Fatalf("link not built from configured origin: %q", sent[0].Body)
 	}
 	for _, rt := range st.ResetTokens {
@@ -69,10 +70,10 @@ func TestPasswordReset_RequestValidateConfirmRoundTrip(t *testing.T) {
 			t.Fatalf("validate #%d: %v", i, err)
 		}
 	}
-	if err := h.ValidatePasswordResetToken(""); err != ErrPasswordResetTokenInvalid {
+	if err := h.ValidatePasswordResetToken(""); !errors.Is(err, ErrPasswordResetTokenInvalid) {
 		t.Fatalf("empty token: %v", err)
 	}
-	if err := h.ValidatePasswordResetToken("bogus"); err != ErrPasswordResetTokenInvalid {
+	if err := h.ValidatePasswordResetToken("bogus"); !errors.Is(err, ErrPasswordResetTokenInvalid) {
 		t.Fatalf("bogus token: %v", err)
 	}
 
@@ -89,10 +90,10 @@ func TestPasswordReset_RequestValidateConfirmRoundTrip(t *testing.T) {
 		t.Fatal("existing sessions not revoked")
 	}
 	wantAudit(t, st, "Password reset completed")
-	if err := h.ConfirmPasswordReset(r, token, "Fresh!Passw0rd"); err != ErrPasswordResetTokenInvalid {
+	if err := h.ConfirmPasswordReset(r, token, "Fresh!Passw0rd"); !errors.Is(err, ErrPasswordResetTokenInvalid) {
 		t.Fatalf("token reuse: %v", err)
 	}
-	if err := h.ValidatePasswordResetToken(token); err != ErrPasswordResetTokenInvalid {
+	if err := h.ValidatePasswordResetToken(token); !errors.Is(err, ErrPasswordResetTokenInvalid) {
 		t.Fatalf("token still valid after use: %v", err)
 	}
 }
@@ -164,7 +165,7 @@ func TestPasswordReset_ConfirmRefusals(t *testing.T) {
 	}
 	st.Users[1].IsActive = true
 	st.FailOn("UpdateUserPassword", errBoom)
-	if err := h.ConfirmPasswordReset(r, token, "Fresh!Passw0rd"); err != errBoom {
+	if err := h.ConfirmPasswordReset(r, token, "Fresh!Passw0rd"); !errors.Is(err, errBoom) {
 		t.Fatalf("write failure: %v", err)
 	}
 	st.FailOn("UpdateUserPassword", nil)
@@ -173,7 +174,7 @@ func TestPasswordReset_ConfirmRefusals(t *testing.T) {
 	if err := h.ConfirmPasswordReset(r, token, "Fresh!Passw0rd"); err != nil {
 		t.Fatalf("epoch failure must not fail the reset: %v", err)
 	}
-	if err := h.ConfirmPasswordReset(r, "never-issued", "Fresh!Passw0rd"); err != ErrPasswordResetTokenInvalid {
+	if err := h.ConfirmPasswordReset(r, "never-issued", "Fresh!Passw0rd"); !errors.Is(err, ErrPasswordResetTokenInvalid) {
 		t.Fatalf("unknown token: %v", err)
 	}
 }
@@ -211,7 +212,7 @@ type smtpSink struct {
 
 func newSMTPSink(t *testing.T, advertiseSTARTTLS bool) *smtpSink {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +233,7 @@ func newSMTPSink(t *testing.T, advertiseSTARTTLS bool) *smtpSink {
 func (s *smtpSink) port() int { return s.ln.Addr().(*net.TCPAddr).Port }
 
 func (s *smtpSink) serve(c net.Conn) {
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	br := bufio.NewReader(c)
 	w := func(l string) { _, _ = c.Write([]byte(l + "\r\n")) }
 	w("220 sink ready")

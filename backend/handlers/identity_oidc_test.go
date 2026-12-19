@@ -23,21 +23,21 @@ import (
 	"golang.org/x/oauth2"
 )
 
-// oidcIdP is a minimal identity provider whose next token response is set per test.
-type oidcIdP struct {
+// oidcIDP is a minimal identity provider whose next token response is set per test.
+type oidcIDP struct {
 	srv   *httptest.Server
 	key   *rsa.PrivateKey
 	mu    sync.Mutex
 	token func() (int, map[string]interface{})
 }
 
-func newIdP(t *testing.T) *oidcIdP {
+func newIDP(t *testing.T) *oidcIDP {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := &oidcIdP{key: key}
+	p := &oidcIDP{key: key}
 	mux := http.NewServeMux()
 	p.srv = httptest.NewServer(mux)
 	t.Cleanup(p.srv.Close)
@@ -64,7 +64,7 @@ func newIdP(t *testing.T) *oidcIdP {
 	return p
 }
 
-func (p *oidcIdP) issue(t *testing.T, claims map[string]interface{}) string {
+func (p *oidcIDP) issue(t *testing.T, claims map[string]interface{}) string {
 	t.Helper()
 	sig, err := gojose.NewSigner(gojose.SigningKey{Algorithm: gojose.RS256, Key: p.key},
 		(&gojose.SignerOptions{}).WithType("JWT").WithHeader("kid", "k1"))
@@ -85,7 +85,7 @@ func (p *oidcIdP) issue(t *testing.T, claims map[string]interface{}) string {
 	return raw
 }
 
-func (p *oidcIdP) respondWith(idToken string) {
+func (p *oidcIDP) respondWith(idToken string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.token = func() (int, map[string]interface{}) {
@@ -93,7 +93,7 @@ func (p *oidcIdP) respondWith(idToken string) {
 	}
 }
 
-func oidcHandler(t *testing.T, p *oidcIdP, mutate func(*config.Config)) (*Handler, *storefake.FakeStore) {
+func oidcHandler(t *testing.T, p *oidcIDP, mutate func(*config.Config)) (*Handler, *storefake.FakeStore) {
 	t.Helper()
 	cfg := testConfig(p.srv.URL)
 	if mutate != nil {
@@ -145,7 +145,7 @@ func TestOIDC_DisabledReturns404(t *testing.T) {
 }
 
 func TestOIDCLogin_RedirectsWithPKCEAndParksState(t *testing.T) {
-	p := newIdP(t)
+	p := newIDP(t)
 	h, _ := oidcHandler(t, p, nil)
 	rr := httptest.NewRecorder()
 	h.OIDCLogin(rr, reqFrom("203.0.113.20"))
@@ -173,7 +173,7 @@ func TestOIDCLogin_RedirectsWithPKCEAndParksState(t *testing.T) {
 }
 
 func TestOIDCCallback_FailurePaths(t *testing.T) {
-	p := newIdP(t)
+	p := newIDP(t)
 	good := map[string]interface{}{"sub": "s1", "preferred_username": "olivia", "nonce": "nonce-1", "groups": []string{"admins"}}
 
 	cases := []struct {
@@ -216,7 +216,7 @@ func TestOIDCCallback_FailurePaths(t *testing.T) {
 		}, "st", "/login?error=auth_failed", "OIDC upsert failed", false},
 		{"account inactive", func(t *testing.T, _ *Handler, st *storefake.FakeStore) {
 			p.respondWith(p.issue(t, good))
-			addUser(st, 5, "olivia", "viewer", goodPassword).IsActive = false
+			addUser(st, 5, "olivia", "viewer").IsActive = false
 		}, "st", "/login?error=disabled", "OIDC: account inactive", false},
 	}
 	for _, tc := range cases {
@@ -238,7 +238,7 @@ func TestOIDCCallback_FailurePaths(t *testing.T) {
 }
 
 func TestOIDCCallback_SuccessCreatesSessionWithMappedRole(t *testing.T) {
-	p := newIdP(t)
+	p := newIDP(t)
 	cases := []struct {
 		name   string
 		claims map[string]interface{}

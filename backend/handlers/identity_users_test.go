@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -59,26 +60,26 @@ func TestProfile_NotFoundAndStoreErrors(t *testing.T) {
 	}
 
 	st.FailOn("UpdateUserInfo", errBoom)
-	if _, err := h.UpdateProfile(1, &ProfilePatch{DisplayName: strp("x")}); err != errBoom {
+	if _, err := h.UpdateProfile(1, &ProfilePatch{DisplayName: strp("x")}); !errors.Is(err, errBoom) {
 		t.Errorf("update failure: %v", err)
 	}
 	st.FailOn("UpdateUserInfo", nil)
 	st.FailOn("UpdateUserTheme", errBoom)
-	if _, err := h.UpdateProfilePreferences(1, &ProfilePreferencesPatch{Theme: strp("light")}); err != errBoom {
+	if _, err := h.UpdateProfilePreferences(1, &ProfilePreferencesPatch{Theme: strp("light")}); !errors.Is(err, errBoom) {
 		t.Errorf("theme failure: %v", err)
 	}
 	st.FailOn("UpdateUserTheme", nil)
 	st.FailOn("GetUserByID", errBoom)
-	if _, err := h.GetProfile(1); err != errBoom {
+	if _, err := h.GetProfile(1); !errors.Is(err, errBoom) {
 		t.Errorf("get failure: %v", err)
 	}
-	if _, err := h.UpdateProfile(1, &ProfilePatch{}); err != errBoom {
+	if _, err := h.UpdateProfile(1, &ProfilePatch{}); !errors.Is(err, errBoom) {
 		t.Errorf("update lookup failure: %v", err)
 	}
-	if _, err := h.UpdateProfilePreferences(1, &ProfilePreferencesPatch{}); err != errBoom {
+	if _, err := h.UpdateProfilePreferences(1, &ProfilePreferencesPatch{}); !errors.Is(err, errBoom) {
 		t.Errorf("prefs lookup failure: %v", err)
 	}
-	if _, err := h.ChangePassword(1, goodPassword, goodPassword); err != errBoom {
+	if _, err := h.ChangePassword(1, goodPassword, goodPassword); !errors.Is(err, errBoom) {
 		t.Errorf("change lookup failure: %v", err)
 	}
 }
@@ -101,9 +102,9 @@ func TestProfilePreferences_ThemeRoundTrip(t *testing.T) {
 
 func TestChangePassword(t *testing.T) {
 	h, st := identityHandler(nil)
-	addUser(st, 1, "alice", "viewer", goodPassword)
+	addUser(st, 1, "alice", "viewer")
 
-	if _, err := h.ChangePassword(1, "wrong", "N3w!Passw0rd"); err != ErrIncorrectPassword {
+	if _, err := h.ChangePassword(1, "wrong", "N3w!Passw0rd"); !errors.Is(err, ErrIncorrectPassword) {
 		t.Fatalf("wrong current: %v", err)
 	}
 	if _, err := h.ChangePassword(1, goodPassword, "weak"); !isValidation(err) {
@@ -113,12 +114,12 @@ func TestChangePassword(t *testing.T) {
 		t.Fatal("rejected change must not write or revoke sessions")
 	}
 	st.FailOn("UpdateUserPassword", errBoom)
-	if _, err := h.ChangePassword(1, goodPassword, "N3w!Passw0rd"); err != errBoom {
+	if _, err := h.ChangePassword(1, goodPassword, "N3w!Passw0rd"); !errors.Is(err, errBoom) {
 		t.Fatalf("write failure: %v", err)
 	}
 	st.FailOn("UpdateUserPassword", nil)
 	st.FailOn("BumpSessionEpoch", errBoom)
-	if _, err := h.ChangePassword(1, goodPassword, "N3w!Passw0rd"); err != errBoom {
+	if _, err := h.ChangePassword(1, goodPassword, "N3w!Passw0rd"); !errors.Is(err, errBoom) {
 		t.Fatalf("epoch failure: %v", err)
 	}
 	st.FailOn("BumpSessionEpoch", nil)
@@ -174,17 +175,17 @@ func TestCreateUserAdmin(t *testing.T) {
 	}
 	st.FailOn("CreateUser", nil)
 	st.FailOn("GetUserByUsername", errBoom)
-	if _, err := h.CreateUserAdmin(r, "admin", "dave", goodPassword, "viewer"); err != errBoom {
+	if _, err := h.CreateUserAdmin(r, "admin", "dave", goodPassword, "viewer"); !errors.Is(err, errBoom) {
 		t.Fatalf("readback failure: %v", err)
 	}
 }
 
 func TestUpdateUserAdmin(t *testing.T) {
 	h, st := identityHandler(nil)
-	addUser(st, 2, "bob", "viewer", goodPassword)
+	addUser(st, 2, "bob", "viewer")
 	r := reqFrom("203.0.113.5")
 
-	if _, err := h.UpdateUserAdmin(r, "admin", 1, 1, strp("admin"), nil); err != ErrSelfTarget {
+	if _, err := h.UpdateUserAdmin(r, "admin", 1, 1, strp("admin"), nil); !errors.Is(err, ErrSelfTarget) {
 		t.Fatalf("self target: %v", err)
 	}
 	if _, err := h.UpdateUserAdmin(r, "admin", 1, 2, nil, nil); !isValidation(err) {
@@ -222,30 +223,30 @@ func TestUpdateUserAdmin(t *testing.T) {
 		t.Fatal("unknown target must fail")
 	}
 	st.FailOn("UpdateUserRole", errBoom)
-	if _, err := h.UpdateUserAdmin(r, "admin", 1, 2, strp("viewer"), nil); err != errBoom {
+	if _, err := h.UpdateUserAdmin(r, "admin", 1, 2, strp("viewer"), nil); !errors.Is(err, errBoom) {
 		t.Fatalf("role write failure: %v", err)
 	}
 	st.FailOn("UpdateUserActive", errBoom)
-	if _, err := h.UpdateUserAdmin(r, "admin", 1, 2, nil, boolp(true)); err != errBoom {
+	if _, err := h.UpdateUserAdmin(r, "admin", 1, 2, nil, boolp(true)); !errors.Is(err, errBoom) {
 		t.Fatalf("active write failure: %v", err)
 	}
 	st.FailOn("UpdateUserActive", nil)
 	st.FailOn("GetUserByID", errBoom)
-	if _, err := h.UpdateUserAdmin(r, "admin", 1, 2, nil, boolp(true)); err != errBoom {
+	if _, err := h.UpdateUserAdmin(r, "admin", 1, 2, nil, boolp(true)); !errors.Is(err, errBoom) {
 		t.Fatalf("readback failure: %v", err)
 	}
 }
 
 func TestDeleteUserAdmin(t *testing.T) {
 	h, st := identityHandler(nil)
-	addUser(st, 2, "bob", "viewer", goodPassword)
+	addUser(st, 2, "bob", "viewer")
 	r := reqFrom("203.0.113.5")
 
-	if err := h.DeleteUserAdmin(r, "admin", 1, 1); err != ErrSelfTarget {
+	if err := h.DeleteUserAdmin(r, "admin", 1, 1); !errors.Is(err, ErrSelfTarget) {
 		t.Fatalf("self: %v", err)
 	}
 	st.FailOn("DeleteUser", errBoom)
-	if err := h.DeleteUserAdmin(r, "admin", 1, 2); err != errBoom {
+	if err := h.DeleteUserAdmin(r, "admin", 1, 2); !errors.Is(err, errBoom) {
 		t.Fatalf("store failure: %v", err)
 	}
 	st.FailOn("DeleteUser", nil)
@@ -264,7 +265,7 @@ func TestDeleteUserAdmin(t *testing.T) {
 
 func TestResetUserPasswordAdmin(t *testing.T) {
 	h, st := identityHandler(nil)
-	addUser(st, 2, "bob", "viewer", goodPassword)
+	addUser(st, 2, "bob", "viewer")
 	r := reqFrom("203.0.113.5")
 
 	if _, err := h.ResetUserPasswordAdmin(r, "admin", 2, "weak"); !isValidation(err) {
@@ -274,17 +275,17 @@ func TestResetUserPasswordAdmin(t *testing.T) {
 		t.Fatal("unknown user must fail")
 	}
 	st.FailOn("UpdateUserPassword", errBoom)
-	if _, err := h.ResetUserPasswordAdmin(r, "admin", 2, "N3w!Passw0rd"); err != errBoom {
+	if _, err := h.ResetUserPasswordAdmin(r, "admin", 2, "N3w!Passw0rd"); !errors.Is(err, errBoom) {
 		t.Fatalf("write failure: %v", err)
 	}
 	st.FailOn("UpdateUserPassword", nil)
 	st.FailOn("BumpSessionEpoch", errBoom)
-	if _, err := h.ResetUserPasswordAdmin(r, "admin", 2, "N3w!Passw0rd"); err != errBoom {
+	if _, err := h.ResetUserPasswordAdmin(r, "admin", 2, "N3w!Passw0rd"); !errors.Is(err, errBoom) {
 		t.Fatalf("epoch failure: %v", err)
 	}
 	st.FailOn("BumpSessionEpoch", nil)
 	st.FailOn("GetUserByID", errBoom)
-	if _, err := h.ResetUserPasswordAdmin(r, "admin", 2, "N3w!Passw0rd"); err != errBoom {
+	if _, err := h.ResetUserPasswordAdmin(r, "admin", 2, "N3w!Passw0rd"); !errors.Is(err, errBoom) {
 		t.Fatalf("lookup failure: %v", err)
 	}
 	st.FailOn("GetUserByID", nil)
@@ -313,7 +314,7 @@ func TestListUsers_FilterPageFailCount(t *testing.T) {
 	now := time.Now()
 	h.SetClock(clock.NewFake(now))
 	for i, n := range []string{"alice", "Albert", "bob", "carol"} {
-		addUser(st, i+1, n, "viewer", goodPassword)
+		addUser(st, i+1, n, "viewer")
 	}
 	st.AuthLogRows = []*models.AuthLog{
 		{Username: "bob", Success: false, CreatedAt: now.Add(-time.Hour)},
@@ -341,7 +342,7 @@ func TestListUsers_FilterPageFailCount(t *testing.T) {
 		t.Fatalf("defaults: %+v", def)
 	}
 	st.FailOn("GetAllUsers", errBoom)
-	if _, _, err := h.ListUsers("", 1, 1); err != errBoom {
+	if _, _, err := h.ListUsers("", 1, 1); !errors.Is(err, errBoom) {
 		t.Fatalf("store failure: %v", err)
 	}
 }
@@ -349,7 +350,7 @@ func TestListUsers_FilterPageFailCount(t *testing.T) {
 func TestGetUser(t *testing.T) {
 	h, st := identityHandler(nil)
 	ip := uniqueIP(t)
-	u := addUser(st, 1, "alice", "viewer", goodPassword)
+	u := addUser(st, 1, "alice", "viewer")
 	u.LastIP = &ip
 	u.Email, u.TOTPEnabled = "a@example.com", true
 
@@ -367,7 +368,7 @@ func TestGetUser(t *testing.T) {
 		t.Fatal("missing user must fail")
 	}
 	st.FailOn("GetUserByID", errBoom)
-	if _, err := h.GetUser(1); err != errBoom {
+	if _, err := h.GetUser(1); !errors.Is(err, errBoom) {
 		t.Fatalf("store failure: %v", err)
 	}
 }
@@ -410,15 +411,15 @@ func TestTemporaryUsers_CreateListDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantAudit(t, st, auditPrefix+"tempuser.delete target_id="+itoa(cred.ID))
-	if err := h.DeleteTemporaryUser(r, "admin", cred.ID); err != ErrTempUserNotFound {
+	if err := h.DeleteTemporaryUser(r, "admin", cred.ID); !errors.Is(err, ErrTempUserNotFound) {
 		t.Fatalf("second delete: %v", err)
 	}
 	st.FailOn("DeleteTempUser", errBoom)
-	if err := h.DeleteTemporaryUser(r, "admin", 98); err != errBoom {
+	if err := h.DeleteTemporaryUser(r, "admin", 98); !errors.Is(err, errBoom) {
 		t.Fatalf("delete failure: %v", err)
 	}
 	st.FailOn("ListTempUsers", errBoom)
-	if _, err := h.ListTemporaryUsers(); err != errBoom {
+	if _, err := h.ListTemporaryUsers(); !errors.Is(err, errBoom) {
 		t.Fatalf("list failure: %v", err)
 	}
 	st.FailOn("CreateTempUser", errBoom)
@@ -453,7 +454,7 @@ func TestSecurityEvents(t *testing.T) {
 		t.Fatalf("audit feed: %+v %d", all, total)
 	}
 	st.FailOn("GetAuthLogs", errBoom)
-	if _, _, err := h.ListAuditEvents(1, 2); err != errBoom {
+	if _, _, err := h.ListAuditEvents(1, 2); !errors.Is(err, errBoom) {
 		t.Fatalf("store failure: %v", err)
 	}
 }

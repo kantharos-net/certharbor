@@ -40,7 +40,7 @@ func TestAPILogin_LocalLoginDisabled(t *testing.T) {
 
 func TestAPILogin_SuccessEstablishesSessionAndCSRF(t *testing.T) {
 	h, st := identityHandler(nil)
-	u := addUser(st, 1, "alice", "admin", goodPassword)
+	u := addUser(st, 1, "alice", "admin")
 	u.SessionEpoch = 7
 	ip := uniqueIP(t)
 	security.RL.Register(ip) // a prior failure must be forgotten on success
@@ -78,7 +78,7 @@ func TestAPILogin_SuccessEstablishesSessionAndCSRF(t *testing.T) {
 
 func TestAPILogin_WrongPasswordCountsDownThenBlocks(t *testing.T) {
 	h, st := identityHandler(nil)
-	addUser(st, 1, "alice", "viewer", goodPassword)
+	addUser(st, 1, "alice", "viewer")
 	ip := uniqueIP(t)
 
 	for i := 1; i < security.LimitCount; i++ {
@@ -111,7 +111,7 @@ func TestAPILogin_UnknownUserIsIndistinguishableFromWrongPassword(t *testing.T) 
 
 func TestAPILogin_DisabledAccount(t *testing.T) {
 	h, st := identityHandler(nil)
-	addUser(st, 1, "alice", "viewer", goodPassword).IsActive = false
+	addUser(st, 1, "alice", "viewer").IsActive = false
 	res := h.APILogin(httptest.NewRecorder(), reqFrom(uniqueIP(t)), "alice", goodPassword)
 	if res.Outcome != LoginDisabled || res.User != nil {
 		t.Fatalf("result = %+v", res)
@@ -121,7 +121,7 @@ func TestAPILogin_DisabledAccount(t *testing.T) {
 
 func TestAPILogin_RehashesWeakBcryptHash(t *testing.T) {
 	h, st := identityHandler(nil)
-	u := addUser(st, 1, "alice", "viewer", goodPassword)
+	u := addUser(st, 1, "alice", "viewer")
 	// A bare-cost hash is below the default cost, so it must be upgraded.
 	u.PasswordHash = lowCostHash(t, goodPassword)
 	old := u.PasswordHash
@@ -141,7 +141,7 @@ func TestAPILogin_TOTPUserParksPendingStateThenVerifies(t *testing.T) {
 	h, st := identityHandler(nil)
 	clk := clock.NewFake(time.Now())
 	h.SetClock(clk)
-	u := addUser(st, 1, "alice", "manager", goodPassword)
+	u := addUser(st, 1, "alice", "manager")
 	key, _ := totp.Generate(totp.GenerateOpts{Issuer: "t", AccountName: "alice"})
 	u.TOTPEnabled, u.TOTPSecret = true, key.Secret()
 	ip := uniqueIP(t)
@@ -176,7 +176,7 @@ func TestAPILogin_TOTPUserParksPendingStateThenVerifies(t *testing.T) {
 
 func TestAPILogin_ClearsStalePendingState(t *testing.T) {
 	h, st := identityHandler(nil)
-	addUser(st, 1, "alice", "viewer", goodPassword)
+	addUser(st, 1, "alice", "viewer")
 	cookies := cookiesFor(t, h.store, h.SessionCookieName(), map[interface{}]interface{}{
 		"pending_2fa_user_id": 99, "pending_2fa_expires": time.Now().Add(time.Minute).Unix(),
 	})
@@ -198,7 +198,7 @@ func TestAPIVerifyMFA_NoPendingLogin(t *testing.T) {
 
 func TestAPIVerifyMFA_PendingUserNoLongerEligibleClearsPending(t *testing.T) {
 	h, st := identityHandler(nil)
-	addUser(st, 1, "alice", "viewer", goodPassword) // TOTP not enabled
+	addUser(st, 1, "alice", "viewer") // TOTP not enabled
 	cookies := cookiesFor(t, h.store, h.SessionCookieName(), map[interface{}]interface{}{
 		"pending_2fa_user_id": 1, "pending_2fa_expires": time.Now().Add(time.Minute).Unix(),
 	})
@@ -215,7 +215,7 @@ func TestAPIVerifyMFA_PendingUserNoLongerEligibleClearsPending(t *testing.T) {
 
 func TestAPIVerifyMFA_WrongCodeBlocksAfterAllowance(t *testing.T) {
 	h, st := identityHandler(nil)
-	u := addUser(st, 1, "alice", "viewer", goodPassword)
+	u := addUser(st, 1, "alice", "viewer")
 	key, _ := totp.Generate(totp.GenerateOpts{Issuer: "t", AccountName: "alice"})
 	u.TOTPEnabled, u.TOTPSecret = true, key.Secret()
 	cookies := cookiesFor(t, h.store, h.SessionCookieName(), map[interface{}]interface{}{
@@ -238,7 +238,7 @@ func TestAPIVerifyMFA_WrongCodeBlocksAfterAllowance(t *testing.T) {
 
 func TestAPIVerifyMFA_RecoveryCodeIsSingleUse(t *testing.T) {
 	h, st := identityHandler(nil)
-	u := addUser(st, 1, "alice", "viewer", goodPassword)
+	u := addUser(st, 1, "alice", "viewer")
 	u.TOTPEnabled, u.TOTPSecret = true, "JBSWY3DPEHPK3PXP"
 	codes, hashes := generateRecoveryCodes(2)
 	if err := st.ReplaceRecoveryCodes(1, hashes); err != nil {
@@ -306,7 +306,7 @@ func TestDBAuthStore_PropagatesDatabaseErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 	s := dbAuthStore{db: d}
 	ctx := context.Background()
 	_, e1 := s.UserByUsername("a")

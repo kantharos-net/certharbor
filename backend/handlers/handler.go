@@ -37,11 +37,12 @@ var (
 
 // Handler holds the application dependencies for all HTTP handlers.
 type Handler struct {
-	db    *sql.DB
-	cfg   *config.Config
-	store *sessions.CookieStore
-	auth  AuthStore
-	clock clock.Clock
+	db     *sql.DB
+	cfg    *config.Config
+	store  *sessions.CookieStore
+	auth   AuthStore
+	clock  clock.Clock
+	mailer Mailer
 
 	// OIDC fields, non-nil only when cfg.OIDCEnabled is true
 	oidcOAuth2Config *oauth2.Config

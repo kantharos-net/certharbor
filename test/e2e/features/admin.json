@@ -1,0 +1,233 @@
+{
+  "area": "admin",
+  "entries": [
+    {
+      "id": "op:GET /api/v1/security/events",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-SEC-EVENTS-01",
+        "E2E-SEC-EVENTS-02",
+        "E2E-SEC-EVENTS-03"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/audit-events",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-AUDIT-01"
+      ]
+    },
+    {
+      "id": "op:DELETE /api/v1/security/ip-blocks/{ip}",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-SEC-EVENTS-04"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/admin/console/commands",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-ADM-06"
+      ]
+    },
+    {
+      "id": "op:POST /api/v1/admin/console/run",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-ADM-04"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/admin/about",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-ADM-07"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/admin/integrity",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-HLTH-06"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/admin/backups",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-BAK-01"
+      ]
+    },
+    {
+      "id": "op:POST /api/v1/admin/backups",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-BAK-01"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/admin/backups/{id}/download",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-BAK-01"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/admin/notifications",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [],
+      "gap": true
+    },
+    {
+      "id": "op:PATCH /api/v1/admin/notifications",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [],
+      "gap": true
+    },
+    {
+      "id": "op:POST /api/v1/admin/notifications/test",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [],
+      "gap": true
+    },
+    {
+      "id": "feat:admin.backups",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-BAK-01"
+      ]
+    },
+    {
+      "id": "feat:admin.backup-restore",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [],
+      "gap": true,
+      "note": "restore from a bundle is untested"
+    },
+    {
+      "id": "feat:admin.notifications-smtp",
+      "kind": "feature",
+      "source": "test/e2e/compose.e2e-mail.yml",
+      "tier": "api",
+      "tests": [],
+      "gap": true,
+      "note": "SMTP settings and test mail, needs the mail overlay"
+    },
+    {
+      "id": "feat:admin.notification-events",
+      "kind": "feature",
+      "source": "test/e2e/compose.e2e-mail.yml",
+      "tier": "api",
+      "tests": [],
+      "gap": true,
+      "note": "expiry and failure notifications"
+    },
+    {
+      "id": "feat:admin.console-commands",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-ADM-01",
+        "E2E-ADM-03",
+        "E2E-ADM-08",
+        "E2E-ADM-02",
+        "E2E-ADM-04",
+        "E2E-ADM-05",
+        "E2E-ADM-06"
+      ]
+    },
+    {
+      "id": "feat:admin.about-preflight",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-ADM-07"
+      ]
+    },
+    {
+      "id": "feat:admin.ca-integrity",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-HLTH-06"
+      ]
+    },
+    {
+      "id": "feat:admin.security-log",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-SEC-01",
+        "E2E-SEC-EVENTS-01",
+        "E2E-SEC-EVENTS-02",
+        "E2E-SEC-EVENTS-03"
+      ]
+    },
+    {
+      "id": "feat:admin.audit-events",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-AUDIT-01",
+        "E2E-AUDIT-02",
+        "E2E-AUDIT-03",
+        "E2E-SEC-02"
+      ]
+    },
+    {
+      "id": "feat:admin.ip-unblock",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-SEC-EVENTS-04",
+        "E2E-SEC-EVENTS-05"
+      ]
+    },
+    {
+      "id": "feat:admin.ui-pages",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "ui",
+      "tests": [],
+      "gap": true,
+      "note": "every admin page behavior beyond rendering"
+    }
+  ]
+}

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"certharbor/acme"
 	"certharbor/config"
 	"certharbor/internal/clock"
 	"certharbor/middleware"
@@ -43,6 +44,7 @@ type Handler struct {
 	auth   AuthStore
 	clock  clock.Clock
 	mailer Mailer
+	issuer acme.Issuer
 
 	// OIDC fields, non-nil only when cfg.OIDCEnabled is true
 	oidcOAuth2Config *oauth2.Config

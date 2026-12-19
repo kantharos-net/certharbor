@@ -72,7 +72,7 @@ func (h *Handler) runRenewal() {
 			provider = settings.Provider
 		}
 
-		result, err := acme.IssueCert(&acme.ACMEConfig{
+		result, err := h.issuerOrDefault().Issue(ctx, &acme.ACMEConfig{
 			Email:        email,
 			Domain:       cert.Domain,
 			Provider:     provider,

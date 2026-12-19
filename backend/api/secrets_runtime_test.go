@@ -33,7 +33,7 @@ func collectKeys(node any, path string, out map[string]bool) {
 func TestResponses_CarryNoSecretShapedKeys(t *testing.T) {
 	srv := newStoreServer(t)
 	login := time.Now()
-	srv.Store.Users[200] = &models.User{
+	srv.Store.Users[200] = &models.User{ //nolint:gosec // G101: fixture values proving the scan, not credentials
 		ID: 200, Username: "target", Role: "viewer", IsActive: true, CreatedAt: &login, LastLogin: &login,
 		PasswordHash: "$2a$10$hashhashhashhashhashhashhashhash", TOTPEnabled: true, TOTPSecret: "JBSWY3DPEHPK3PXP",
 		TOTPPendingSecret: "PENDINGSECRET", DisplayName: "Target", Email: "t@example.test",
@@ -42,7 +42,7 @@ func TestResponses_CarryNoSecretShapedKeys(t *testing.T) {
 		WebhookEnabled: true, WebhookURL: "https://hooks.example.test/x", SMTPEnabled: true, SMTPHost: "smtp.example.test",
 		SMTPPort: 587, SMTPUsername: "mailer", SMTPPassword: "smtp-password-value",
 	}
-	srv.Store.ACMESettings = &models.ACMESettings{
+	srv.Store.ACMESettings = &models.ACMESettings{ //nolint:gosec // G101: fixture values proving the scan, not credentials
 		Email: "ops@example.test", Provider: "route53", CFToken: "cf-token-value", R53KeyID: "AKIAEXAMPLE", R53SecretKey: "r53-secret-value",
 	}
 	admin := srv.clientFor(t, "admin")
@@ -52,7 +52,7 @@ func TestResponses_CarryNoSecretShapedKeys(t *testing.T) {
 		"/api/v1/admin/notifications", "/api/v1/acme/settings", "/api/v1/session",
 	} {
 		t.Run(path, func(t *testing.T) {
-			resp := srv.send(t, admin, http.MethodGet, path, "") //nolint:bodyclose // closed via t.Cleanup inside doRequest
+			resp := srv.send(t, admin, http.MethodGet, path) //nolint:bodyclose // closed via t.Cleanup inside doRequest
 			if resp.StatusCode != http.StatusOK {
 				t.Fatalf("status = %d, want 200", resp.StatusCode)
 			}

@@ -103,20 +103,11 @@ func (s *storeServer) clientFor(t *testing.T, role string) *http.Client {
 	return client
 }
 
-// send issues method path with the CSRF header on unsafe methods and an
-// optional JSON body, returning the response.
-func (s *storeServer) send(t *testing.T, client *http.Client, method, path, jsonBody string) *http.Response {
+// send issues method path with an empty body and the CSRF header on unsafe
+// methods, returning the response.
+func (s *storeServer) send(t *testing.T, client *http.Client, method, path string) *http.Response {
 	t.Helper()
-	var body *strings.Reader
-	if jsonBody != "" {
-		body = strings.NewReader(jsonBody)
-	} else {
-		body = strings.NewReader("")
-	}
-	return doRequest(t, client, method, s.URL+path, body, func(r *http.Request) {
-		if jsonBody != "" {
-			r.Header.Set("Content-Type", "application/json")
-		}
+	return doRequest(t, client, method, s.URL+path, strings.NewReader(""), func(r *http.Request) {
 		if method != http.MethodGet {
 			r.Header.Set("X-CSRF-Token", testCSRFToken)
 		}

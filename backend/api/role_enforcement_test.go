@@ -93,19 +93,19 @@ func TestRoleEnforcement_FollowsGolden(t *testing.T) {
 		name := row.method + " " + row.path
 
 		t.Run("anonymous "+name, func(t *testing.T) {
-			if got := srv.send(t, anon, row.method, path, "").StatusCode; got != http.StatusUnauthorized { //nolint:bodyclose // closed via t.Cleanup inside doRequest
+			if got := srv.send(t, anon, row.method, path).StatusCode; got != http.StatusUnauthorized { //nolint:bodyclose // closed via t.Cleanup inside doRequest
 				t.Errorf("status = %d, want 401", got)
 			}
 		})
 		if below := roleBelow(row.role); below != "" {
 			t.Run(below+" on "+name, func(t *testing.T) {
-				if got := srv.send(t, clients[below], row.method, path, "").StatusCode; got != http.StatusForbidden { //nolint:bodyclose // closed via t.Cleanup inside doRequest
+				if got := srv.send(t, clients[below], row.method, path).StatusCode; got != http.StatusForbidden { //nolint:bodyclose // closed via t.Cleanup inside doRequest
 					t.Errorf("status = %d, want 403", got)
 				}
 			})
 		}
 		t.Run(row.role+" on "+name, func(t *testing.T) {
-			got := srv.send(t, clients[row.role], row.method, path, "").StatusCode //nolint:bodyclose // closed via t.Cleanup inside doRequest
+			got := srv.send(t, clients[row.role], row.method, path).StatusCode //nolint:bodyclose // closed via t.Cleanup inside doRequest
 			if got == http.StatusUnauthorized || got == http.StatusForbidden {
 				t.Errorf("status = %d, want the role to clear both gates", got)
 			}
@@ -125,7 +125,7 @@ func TestRoleEnforcement_PublicRowsNeedNoSession(t *testing.T) {
 			continue
 		}
 		t.Run(row.method+" "+row.path, func(t *testing.T) {
-			got := srv.send(t, anon, row.method, concretePath(row.path), "").StatusCode //nolint:bodyclose // closed via t.Cleanup inside doRequest
+			got := srv.send(t, anon, row.method, concretePath(row.path)).StatusCode //nolint:bodyclose // closed via t.Cleanup inside doRequest
 			if got == http.StatusUnauthorized {
 				t.Errorf("status = 401, want no session requirement for auth=%s", row.auth)
 			}

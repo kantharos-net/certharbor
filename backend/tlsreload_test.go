@@ -175,3 +175,52 @@ func TestCertReloader_MissingFileNoCache(t *testing.T) {
 		t.Fatal("expected error when cert file does not exist and no cache")
 	}
 }
+
+func TestCertReloader_StatFilesErrors(t *testing.T) {
+	dir := t.TempDir()
+	certPath, keyPath := dir+"/s.crt", dir+"/s.key"
+	r := newCertReloader(certPath, keyPath)
+	if _, _, err := r.statFiles(); err == nil {
+		t.Error("expected error when the cert is missing")
+	}
+	writeTestSelfSignedCert(t, certPath, keyPath)
+	if err := os.Remove(keyPath); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := r.statFiles(); err == nil {
+		t.Error("expected error when only the key is missing")
+	}
+}
+
+func TestCertReloader_UnchangedFilesServeCache(t *testing.T) {
+	dir := t.TempDir()
+	certPath, keyPath := dir+"/s.crt", dir+"/s.key"
+	serial := writeTestSelfSignedCert(t, certPath, keyPath)
+	r := newCertReloader(certPath, keyPath)
+	first, err := r.GetCertificate(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := r.GetCertificate(nil)
+	if err != nil || second != first || certSerial(t, second).Cmp(serial) != 0 {
+		t.Errorf("unchanged files must serve the cached cert pointer, err=%v", err)
+	}
+}
+
+func TestCertReloader_StatFailureKeepsServingCache(t *testing.T) {
+	dir := t.TempDir()
+	certPath, keyPath := dir+"/s.crt", dir+"/s.key"
+	writeTestSelfSignedCert(t, certPath, keyPath)
+	r := newCertReloader(certPath, keyPath)
+	first, err := r.GetCertificate(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(certPath); err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.GetCertificate(nil)
+	if err != nil || got != first {
+		t.Errorf("missing files must fall back to the last good cert, err=%v", err)
+	}
+}

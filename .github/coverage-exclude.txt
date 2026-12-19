@@ -6,3 +6,5 @@
 
 # Spec generator tool, run by `make openapi` and checked by CI via a diff.
 ^certharbor/cmd/openapi/
+# main() is router and server wiring that needs a live database; its startup validation lives in startup.go and is tested.
+^certharbor/main\.go$

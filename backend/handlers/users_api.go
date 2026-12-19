@@ -59,7 +59,7 @@ type UserDetail struct {
 // table is operator-sized, not a candidate for Section 5.6's deep-offset
 // guard the certificate and history lists need.
 func (h *Handler) ListUsers(q string, page, pageSize int) ([]UserSummary, int, error) {
-	users, err := appdb.GetAllUsers(h.db)
+	users, err := h.dataStore().GetAllUsers()
 	if err != nil {
 		return nil, 0, err
 	}
@@ -94,7 +94,7 @@ func (h *Handler) ListUsers(q string, page, pageSize int) ([]UserSummary, int, e
 		out = append(out, UserSummary{
 			ID: u.ID, Username: u.Username, Role: u.Role, IsActive: u.IsActive,
 			CreatedAt: u.CreatedAt, LastLogin: u.LastLogin, LastIP: u.LastIP,
-			FailCount: appdb.GetFailCount(h.db, u.Username, since),
+			FailCount: h.dataStore().GetFailCount(u.Username, since),
 		})
 	}
 	return out, total, nil
@@ -104,7 +104,7 @@ func (h *Handler) ListUsers(q string, page, pageSize int) ([]UserSummary, int, e
 // /admin/users/{id}. It returns ErrUserNotFound rather than a nil, nil pair
 // so the api layer can map it to a 404 with one comparison.
 func (h *Handler) GetUser(id int) (*UserDetail, error) {
-	u, err := appdb.GetUserByID(h.db, id)
+	u, err := h.dataStore().GetUserByID(id)
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +120,7 @@ func (h *Handler) GetUser(id int) (*UserDetail, error) {
 		UserSummary: UserSummary{
 			ID: u.ID, Username: u.Username, Role: u.Role, IsActive: u.IsActive,
 			CreatedAt: u.CreatedAt, LastLogin: u.LastLogin, LastIP: u.LastIP,
-			FailCount: appdb.GetFailCount(h.db, u.Username, since),
+			FailCount: h.dataStore().GetFailCount(u.Username, since),
 		},
 		DisplayName: u.DisplayName, Email: u.Email, Theme: u.Theme,
 		TOTPEnabled: u.TOTPEnabled, IPBlocked: ipBlocked,
@@ -141,11 +141,11 @@ func (h *Handler) CreateUserAdmin(r *http.Request, actorUsername, username, pass
 	if ok, msg := security.ValidatePassword(password); !ok {
 		return nil, NewValidationError(msg)
 	}
-	if err := appdb.CreateUser(h.db, username, security.HashPassword(password), role); err != nil {
+	if err := h.dataStore().CreateUser(username, security.HashPassword(password), role); err != nil {
 		return nil, NewValidationError("user already exists")
 	}
 	h.auditAdmin(r, actorUsername, "user.create target="+username+" role="+role)
-	u, err := appdb.GetUserByUsername(h.db, username)
+	u, err := h.dataStore().GetUserByUsername(username)
 	if err != nil || u == nil {
 		return nil, err
 	}
@@ -172,16 +172,16 @@ func (h *Handler) UpdateUserAdmin(r *http.Request, actorUsername string, actorID
 		if !appdb.ValidRole(*role) {
 			return nil, NewValidationError(invalidRoleMsg)
 		}
-		if err := appdb.UpdateUserRole(h.db, targetID, *role); err != nil {
+		if err := h.dataStore().UpdateUserRole(targetID, *role); err != nil {
 			return nil, err
 		}
 	}
 	if isActive != nil {
-		if err := appdb.UpdateUserActive(h.db, targetID, *isActive); err != nil {
+		if err := h.dataStore().UpdateUserActive(targetID, *isActive); err != nil {
 			return nil, err
 		}
 	}
-	u, err := appdb.GetUserByID(h.db, targetID)
+	u, err := h.dataStore().GetUserByID(targetID)
 	if err != nil {
 		return nil, err
 	}
@@ -211,8 +211,8 @@ func (h *Handler) DeleteUserAdmin(r *http.Request, actorUsername string, actorID
 	if targetID == actorID {
 		return ErrSelfTarget
 	}
-	target, _ := appdb.GetUserByID(h.db, targetID)
-	if err := appdb.DeleteUser(h.db, targetID); err != nil {
+	target, _ := h.dataStore().GetUserByID(targetID)
+	if err := h.dataStore().DeleteUser(targetID); err != nil {
 		return err
 	}
 	if target != nil {
@@ -232,17 +232,17 @@ func (h *Handler) ResetUserPasswordAdmin(r *http.Request, actorUsername string, 
 	if ok, msg := security.ValidatePassword(newPassword); !ok {
 		return nil, NewValidationError(msg)
 	}
-	u, err := appdb.GetUserByID(h.db, targetID)
+	u, err := h.dataStore().GetUserByID(targetID)
 	if err != nil {
 		return nil, err
 	}
 	if u == nil {
 		return nil, ErrUserNotFound
 	}
-	if err := appdb.UpdateUserPassword(h.db, targetID, security.HashPassword(newPassword)); err != nil {
+	if err := h.dataStore().UpdateUserPassword(targetID, security.HashPassword(newPassword)); err != nil {
 		return nil, err
 	}
-	if err := appdb.BumpSessionEpoch(h.db, targetID); err != nil {
+	if err := h.dataStore().BumpSessionEpoch(targetID); err != nil {
 		return nil, err
 	}
 	h.auditAdmin(r, actorUsername, "user.reset_password target="+u.Username)
@@ -258,5 +258,5 @@ func (h *Handler) auditAdmin(r *http.Request, actorUsername, reason string) {
 	if r == nil || actorUsername == "" {
 		return
 	}
-	_ = appdb.LogAuth(h.db, actorUsername, clientIP(r), true, auditPrefix+reason)
+	_ = h.dataStore().LogAuth(actorUsername, clientIP(r), true, auditPrefix+reason)
 }

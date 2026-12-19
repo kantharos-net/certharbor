@@ -9,8 +9,6 @@ import (
 
 	"certharbor/acme"
 	"certharbor/models"
-
-	appdb "certharbor/db"
 )
 
 // ACMECertificateSummary is one ACME certificate row, stripped of filesystem
@@ -42,7 +40,7 @@ func summarizeACMECert(c *models.ACMECertificate) ACMECertificateSummary {
 // ListACMECertificateSummaries is the data half of GET /api/v1/acme/certificates,
 // replacing GET /le (ACMEDashboard's appdb.GetACMECerts call, Section 6).
 func (h *Handler) ListACMECertificateSummaries(ctx context.Context) ([]ACMECertificateSummary, error) {
-	certs, err := appdb.GetACMECerts(ctx, h.db)
+	certs, err := h.dataStore().GetACMECerts(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +55,7 @@ func (h *Handler) ListACMECertificateSummaries(ctx context.Context) ([]ACMECerti
 // nil) when id names none, the same convention FetchCertificateDetail
 // already uses for managed certificates.
 func (h *Handler) GetACMECertificateSummary(ctx context.Context, id int) (*ACMECertificateSummary, error) {
-	c, err := appdb.GetACMECert(ctx, h.db, id)
+	c, err := h.dataStore().GetACMECert(ctx, id)
 	if err != nil || c == nil {
 		return nil, err
 	}
@@ -98,7 +96,7 @@ var acmeProviderOptions = []ACMEProviderOption{
 // the same read ACMEIssueGet already performs (handlers/acme.go), without
 // touching the settings PATCH surface this step deliberately does not own.
 func (h *Handler) FetchACMEIssueOptions(ctx context.Context) (*ACMEIssueOptions, error) {
-	settings, err := appdb.GetACMESettings(ctx, h.db)
+	settings, err := h.dataStore().GetACMESettings(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -132,21 +130,21 @@ func (h *Handler) IssueACMECertificate(ctx context.Context, domain, email, provi
 	if err := checkDomainPolicy(domain, h.cfg.AllowedDomainSuffixes); err != nil {
 		return nil, NewValidationError(err.Error())
 	}
-	if appdb.ACMECertExists(ctx, h.db, domain) {
+	if h.dataStore().ACMECertExists(ctx, domain) {
 		return nil, NewValidationError("a certificate for this domain already exists")
 	}
 
-	settings, err := appdb.GetACMESettings(ctx, h.db)
+	settings, err := h.dataStore().GetACMESettings(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	id, err := appdb.CreateACMECert(ctx, h.db, domain, email, provider, autoRenew)
+	id, err := h.dataStore().CreateACMECert(ctx, domain, email, provider, autoRenew)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create record: %w", err)
 	}
 
-	appdb.AddACMELog(ctx, h.db, domain, "issue",
+	h.dataStore().AddACMELog(ctx, domain, "issue",
 		fmt.Sprintf("Certificate issuance started (directory: %s)", h.cfg.ACMEDirectoryURL))
 
 	// Issue in the background, use Background so the goroutine outlives the request.
@@ -164,15 +162,15 @@ func (h *Handler) IssueACMECertificate(ctx context.Context, domain, email, provi
 			DirectoryURL: h.cfg.ACMEDirectoryURL,
 		})
 		if issueErr != nil {
-			_ = appdb.UpdateACMECertStatus(bgCtx, h.db, id, "error", issueErr.Error())
-			appdb.AddACMELog(bgCtx, h.db, domain, "error", fmt.Sprintf("Error: %v", issueErr))
+			_ = h.dataStore().UpdateACMECertStatus(bgCtx, id, "error", issueErr.Error())
+			h.dataStore().AddACMELog(bgCtx, domain, "error", fmt.Sprintf("Error: %v", issueErr))
 			return
 		}
-		_ = appdb.UpdateACMECertPaths(bgCtx, h.db, id, result.CertPath, result.KeyPath, result.IssuedAt, result.ExpiresAt)
-		appdb.AddACMELog(bgCtx, h.db, domain, "issue", "Certificate issued successfully")
+		_ = h.dataStore().UpdateACMECertPaths(bgCtx, id, result.CertPath, result.KeyPath, result.IssuedAt, result.ExpiresAt)
+		h.dataStore().AddACMELog(bgCtx, domain, "issue", "Certificate issued successfully")
 	})
 
-	c, err := appdb.GetACMECert(ctx, h.db, id)
+	c, err := h.dataStore().GetACMECert(ctx, id)
 	if err != nil || c == nil {
 		return nil, err
 	}
@@ -183,7 +181,7 @@ func (h *Handler) IssueACMECertificate(ctx context.Context, domain, email, provi
 // RenewACMECertificate is ACMERenew's data half, replacing POST
 // /le/{id}/renew. Returns (nil, nil) when id names no certificate.
 func (h *Handler) RenewACMECertificate(ctx context.Context, id int) (*ACMECertificateSummary, error) {
-	cert, err := appdb.GetACMECert(ctx, h.db, id)
+	cert, err := h.dataStore().GetACMECert(ctx, id)
 	if err != nil || cert == nil {
 		return nil, err
 	}
@@ -192,12 +190,12 @@ func (h *Handler) RenewACMECertificate(ctx context.Context, id int) (*ACMECertif
 		return nil, NewValidationError(err.Error())
 	}
 
-	settings, err := appdb.GetACMESettings(ctx, h.db)
+	settings, err := h.dataStore().GetACMESettings(ctx)
 	if err != nil {
 		return nil, err
 	}
-	_ = appdb.UpdateACMECertStatus(ctx, h.db, id, "pending", "")
-	appdb.AddACMELog(ctx, h.db, cert.Domain, "renew", "Manual renewal started")
+	_ = h.dataStore().UpdateACMECertStatus(ctx, id, "pending", "")
+	h.dataStore().AddACMELog(ctx, cert.Domain, "renew", "Manual renewal started")
 
 	bgCtx := context.Background()
 	safeGo("acme-renew:"+cert.Domain, func() {
@@ -210,15 +208,15 @@ func (h *Handler) RenewACMECertificate(ctx context.Context, id int) (*ACMECertif
 			DirectoryURL: h.cfg.ACMEDirectoryURL,
 		})
 		if issueErr != nil {
-			_ = appdb.UpdateACMECertStatus(bgCtx, h.db, id, "error", issueErr.Error())
-			appdb.AddACMELog(bgCtx, h.db, cert.Domain, "error", fmt.Sprintf("Renewal error: %v", issueErr))
+			_ = h.dataStore().UpdateACMECertStatus(bgCtx, id, "error", issueErr.Error())
+			h.dataStore().AddACMELog(bgCtx, cert.Domain, "error", fmt.Sprintf("Renewal error: %v", issueErr))
 			return
 		}
-		_ = appdb.UpdateACMECertPaths(bgCtx, h.db, id, result.CertPath, result.KeyPath, result.IssuedAt, result.ExpiresAt)
-		appdb.AddACMELog(bgCtx, h.db, cert.Domain, "renew", "Certificate renewed successfully")
+		_ = h.dataStore().UpdateACMECertPaths(bgCtx, id, result.CertPath, result.KeyPath, result.IssuedAt, result.ExpiresAt)
+		h.dataStore().AddACMELog(bgCtx, cert.Domain, "renew", "Certificate renewed successfully")
 	})
 
-	c, err := appdb.GetACMECert(ctx, h.db, id)
+	c, err := h.dataStore().GetACMECert(ctx, id)
 	if err != nil || c == nil {
 		return nil, err
 	}
@@ -230,29 +228,29 @@ func (h *Handler) RenewACMECertificate(ctx context.Context, id int) (*ACMECertif
 // /le/{id}/delete. Deleting an id that does not exist is a no-op success,
 // the same semantics the template route already has.
 func (h *Handler) DeleteACMECertificate(ctx context.Context, id int) error {
-	cert, err := appdb.GetACMECert(ctx, h.db, id)
+	cert, err := h.dataStore().GetACMECert(ctx, id)
 	if err != nil {
 		return err
 	}
 	if cert == nil {
 		return nil
 	}
-	appdb.AddACMELog(ctx, h.db, cert.Domain, "delete", "Certificate removed from the system")
-	return appdb.DeleteACMECert(ctx, h.db, cert.ID)
+	h.dataStore().AddACMELog(ctx, cert.Domain, "delete", "Certificate removed from the system")
+	return h.dataStore().DeleteACMECert(ctx, cert.ID)
 }
 
 // UpdateACMECertificateAutoRenew is ACMEToggleAutoRenew's data half,
 // replacing POST /le/{id}/autorenew, folded into PATCH per 5.8: one way to
 // model a toggle. Returns (nil, nil) when id names no certificate.
 func (h *Handler) UpdateACMECertificateAutoRenew(ctx context.Context, id int, autoRenew bool) (*ACMECertificateSummary, error) {
-	cert, err := appdb.GetACMECert(ctx, h.db, id)
+	cert, err := h.dataStore().GetACMECert(ctx, id)
 	if err != nil || cert == nil {
 		return nil, err
 	}
-	if err := appdb.UpdateACMECertAutoRenew(ctx, h.db, id, autoRenew); err != nil {
+	if err := h.dataStore().UpdateACMECertAutoRenew(ctx, id, autoRenew); err != nil {
 		return nil, err
 	}
-	c, err := appdb.GetACMECert(ctx, h.db, id)
+	c, err := h.dataStore().GetACMECert(ctx, id)
 	if err != nil || c == nil {
 		return nil, err
 	}
@@ -268,7 +266,7 @@ func (h *Handler) UpdateACMECertificateAutoRenew(ctx context.Context, id int, au
 // the filename (plans/frontend-backend-split.md 5.7): a stored row is
 // still untrusted input as far as a filename is concerned.
 func (h *Handler) ACMECertificateFile(ctx context.Context, id int) (filename string, data []byte, err error) {
-	c, err := appdb.GetACMECert(ctx, h.db, id)
+	c, err := h.dataStore().GetACMECert(ctx, id)
 	if err != nil {
 		return "", nil, err
 	}
@@ -292,7 +290,7 @@ func (h *Handler) ACMECertificateFile(ctx context.Context, id int) (filename str
 // Logging the download is the caller's responsibility (AuditACMEKeyDownload
 // below), the same split getCertificateKey already uses.
 func (h *Handler) ACMEKeyFile(ctx context.Context, id int) (filename string, data []byte, err error) {
-	c, err := appdb.GetACMECert(ctx, h.db, id)
+	c, err := h.dataStore().GetACMECert(ctx, id)
 	if err != nil {
 		return "", nil, err
 	}
@@ -401,7 +399,7 @@ var acmeValidProviders = map[string]bool{
 // ACMESettingsAPI implements GET /api/v1/acme/settings, replacing GET
 // /le/settings (Section 6, Phase 7).
 func (h *Handler) ACMESettingsAPI(ctx context.Context) (*ACMESettingsRow, error) {
-	s, err := appdb.GetACMESettings(ctx, h.db)
+	s, err := h.dataStore().GetACMESettings(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -413,7 +411,7 @@ func (h *Handler) ACMESettingsAPI(ctx context.Context) (*ACMESettingsRow, error)
 // on the first save of an unrelated field, exactly the defect a
 // merge-style PATCH against the loaded current row avoids.
 func (h *Handler) UpdateACMESettingsAPI(ctx context.Context, patch *ACMESettingsPatch) (*ACMESettingsRow, error) {
-	current, err := appdb.GetACMESettings(ctx, h.db)
+	current, err := h.dataStore().GetACMESettings(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -429,7 +427,7 @@ func (h *Handler) UpdateACMESettingsAPI(ctx context.Context, patch *ACMESettings
 		return nil, NewValidationError("route53 provider requires an access key id and secret key")
 	}
 
-	if err := appdb.SaveACMESettings(ctx, h.db, merged); err != nil {
+	if err := h.dataStore().SaveACMESettings(ctx, merged); err != nil {
 		return nil, err
 	}
 	return toACMESettingsRow(merged), nil
@@ -440,10 +438,10 @@ func (h *Handler) UpdateACMESettingsAPI(ctx context.Context, patch *ACMESettings
 // (handlers/notifications.go's comment): the huma session middleware never
 // populates the gorilla-session "username" key h.auditSecurity reads.
 func (h *Handler) AuditACMESettingsSave(username string) {
-	if username == "" || h.db == nil {
+	if username == "" || !h.hasStore() {
 		return
 	}
-	_ = appdb.LogAuth(h.db, username, "", true, auditPrefix+"acme.settings.save (api)")
+	_ = h.dataStore().LogAuth(username, "", true, auditPrefix+"acme.settings.save (api)")
 }
 
 // ─── Events ───────────────────────────────────────────────────────────────────
@@ -464,7 +462,7 @@ type ACMEEvent struct {
 // db/history.go already carry, proven against this table by
 // db.ListACMELogsPaged's own tied-timestamp test.
 func (h *Handler) ListACMEEvents(domain string, page, pageSize int) ([]ACMEEvent, int, error) {
-	logs, total, err := appdb.ListACMELogsPaged(context.Background(), h.db, domain, page, pageSize)
+	logs, total, err := h.dataStore().ListACMELogsPaged(context.Background(), domain, page, pageSize)
 	if err != nil {
 		return nil, 0, err
 	}

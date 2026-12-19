@@ -2,8 +2,6 @@ package handlers
 
 import (
 	"time"
-
-	appdb "certharbor/db"
 )
 
 // HistoryEntry is one cert_history row, converted from
@@ -29,7 +27,7 @@ type HistoryEntry struct {
 // by the total order 5.6 asks for (created_at DESC, id DESC, fixed in
 // db/history.go as part of this same change).
 func (h *Handler) ListHistory(actions []string, cert string, page, pageSize int) ([]HistoryEntry, int, error) {
-	rows, total, err := appdb.GetHistory(h.db, actions, cert, page, pageSize)
+	rows, total, err := h.dataStore().GetHistory(actions, cert, page, pageSize)
 	if err != nil {
 		return nil, 0, err
 	}

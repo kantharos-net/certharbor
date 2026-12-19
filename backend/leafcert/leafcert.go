@@ -54,15 +54,30 @@ func Overdue(c *x509.Certificate, now time.Time) bool {
 	return now.After(RenewalDue(c).Add(RenewFailureBackoff))
 }
 
-// rename is swapped in tests to prove WriteAtomic never writes in place.
-var rename = os.Rename
+// tmpFile is the slice of *os.File that WriteAtomic uses.
+type tmpFile interface {
+	Write([]byte) (int, error)
+	Sync() error
+	Close() error
+}
+
+// rename, openFile and chmod are swapped in tests: rename proves WriteAtomic
+// never writes in place, the others reach error branches a real filesystem
+// cannot produce reliably (tests may run as root).
+var (
+	rename   = os.Rename
+	chmod    = os.Chmod
+	openFile = func(name string, flag int, perm os.FileMode) (tmpFile, error) {
+		return os.OpenFile(name, flag, perm) //nolint:gosec // G304: config-derived path, not user input
+	}
+)
 
 // WriteAtomic writes data to a ".tmp" sibling of path and renames it over
 // path. Both readers of these files (the Go reloader and nginx's reload
 // watcher) would otherwise be able to read a half-written PEM.
 func WriteAtomic(path string, data []byte, perm os.FileMode) error {
 	tmp := path + ".tmp"
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, perm) //nolint:gosec // G304: config-derived path, not user input
+	f, err := openFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, perm)
 	if err != nil {
 		return fmt.Errorf("creating %s: %w", tmp, err)
 	}
@@ -81,7 +96,7 @@ func WriteAtomic(path string, data []byte, perm os.FileMode) error {
 		return fmt.Errorf("closing %s: %w", tmp, err)
 	}
 	// OpenFile only applies perm to a new file; a stale .tmp keeps its old mode.
-	if err := os.Chmod(tmp, perm); err != nil {
+	if err := chmod(tmp, perm); err != nil {
 		_ = os.Remove(tmp)
 		return fmt.Errorf("chmod %s: %w", tmp, err)
 	}

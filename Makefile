@@ -237,6 +237,47 @@ frontend-sdk-surface: ## Fail on spec operations the SPA neither imports nor all
 	cd $(WEB_DIR) && npm run check:sdk-surface
 
 # ──────────────────────────────────────────────────────────────────────────────
+# Contract tier (docs/testing.md, "Contract tier")
+# ──────────────────────────────────────────────────────────────────────────────
+CONTRACT_BASE ?= origin/main
+
+# Each gate is its own target and the umbrellas chain them as prerequisites, so
+# make stops at the first failing gate and exits non-zero.
+.PHONY: contract-spec
+contract-spec: ## Contract: regenerate openapi.json and fail on any drift from the committed file
+	$(MAKE) openapi
+	git diff --exit-code backend/openapi/openapi.json
+
+.PHONY: contract-go
+contract-go: ## Contract: TestRoleMatrix, TestNoSecretShapedPropertiesInSpec and the TestSpec* tests
+	cd $(GO_DIR) && go test -count=1 -run 'TestRoleMatrix|TestNoSecretShapedPropertiesInSpec|TestSpec' ./api/...
+
+.PHONY: contract-breaking
+contract-breaking: ## Contract: breaking spec changes versus CONTRACT_BASE (default origin/main) need a docs/contract-changes.md row
+	./.github/scripts/contract-gate.sh "$$(git rev-parse -q --verify $(CONTRACT_BASE) || echo 0)"
+
+.PHONY: contract-ts
+contract-ts: client frontend-install frontend-sdk-surface ## Contract: generate and build the TS client, then check the SPA's sdk surface
+
+.PHONY: contract-ruby
+contract-ruby: ## Contract: generate, build and smoke-test the Ruby client (needs Java and Bundler)
+	cd clients/ruby && bundle install && bundle exec rake build spec_generated spec_smoke
+
+.PHONY: contract-java
+contract-java: ## Contract: generate, compile and smoke-test the Java client (needs a JDK)
+	cd clients/java && ./gradlew build --no-daemon
+
+.PHONY: contract-negative
+contract-negative: ## Contract: prove the client provenance gate rejects a client without the commit sha
+	./scripts/contract-negative.sh
+
+.PHONY: contract
+contract: contract-spec contract-go contract-breaking contract-ts ## Contract tier, fast set: spec drift, Go spec tests, breaking-change ledger, TS client, sdk-surface
+
+.PHONY: contract-full
+contract-full: contract contract-ruby contract-java contract-negative ## Contract tier, everything: contract plus Ruby, Java and the negative proof
+
+# ──────────────────────────────────────────────────────────────────────────────
 # End-to-end suite (docs/plans/e2e-tests.md)
 # ──────────────────────────────────────────────────────────────────────────────
 E2E_DIR     := test/e2e

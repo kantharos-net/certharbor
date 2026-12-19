@@ -23,7 +23,7 @@ case "$tier" in
 esac
 
 if [[ "$tier" == "bootstrap" ]]; then
-  for scenario in selfsigned provided ca-down fingerprint fatals; do
+  for scenario in selfsigned provided ca-down fingerprint fatals restore; do
     E2E_ARTIFACT_DIR="$repo_root/test/e2e/artifacts/bootstrap/infra/$scenario" \
       ./test/e2e/scenario.sh "$scenario"
   done

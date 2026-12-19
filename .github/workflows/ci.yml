@@ -352,6 +352,13 @@ jobs:
       - name: Test
         run: npm run test
 
+      - name: Live-test feature matrix
+        working-directory: test/e2e
+        run: |
+          npm ci
+          npm install --no-save /tmp/ts-client/client.tgz
+          node scripts/check-feature-matrix.mjs
+
       - name: No dead API surface
         run: npm run check:sdk-surface
 

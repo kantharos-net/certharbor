@@ -1,0 +1,124 @@
+{
+  "area": "boot",
+  "entries": [
+    {
+      "id": "feat:boot.stepca-fingerprint",
+      "kind": "feature",
+      "source": "test/e2e/compose.e2e-fingerprint.yml",
+      "tier": "infra",
+      "tests": [
+        "E2E-BOOT-01",
+        "E2E-BOOT-05"
+      ]
+    },
+    {
+      "id": "feat:boot.root-cert-pem",
+      "kind": "feature",
+      "source": "test/e2e/compose.e2e-fingerprint.yml",
+      "tier": "infra",
+      "tests": [
+        "E2E-BOOT-06"
+      ]
+    },
+    {
+      "id": "feat:boot.tls-provided",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "infra",
+      "tests": [
+        "E2E-BOOT-03"
+      ]
+    },
+    {
+      "id": "feat:boot.tls-self-signed",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "infra",
+      "tests": [
+        "E2E-BOOT-04"
+      ]
+    },
+    {
+      "id": "feat:boot.ca-down-fallback",
+      "kind": "feature",
+      "source": "test/e2e/compose.e2e-nodeps.yml",
+      "tier": "infra",
+      "tests": [
+        "E2E-BOOT-02",
+        "E2E-BOOT-09"
+      ]
+    },
+    {
+      "id": "feat:boot.fatal-misconfigurations",
+      "kind": "feature",
+      "source": "test/e2e/compose.e2e-fatals.yml",
+      "tier": "infra",
+      "tests": [
+        "E2E-BOOT-07"
+      ]
+    },
+    {
+      "id": "feat:boot.overlay-config-use-https",
+      "kind": "feature",
+      "source": "test/e2e/compose.e2e-config.yml",
+      "tier": "api",
+      "tests": [],
+      "gap": true,
+      "note": "E2E-CFG-01 USE_HTTPS row has no test"
+    },
+    {
+      "id": "feat:boot.overlay-image",
+      "kind": "feature",
+      "source": "test/e2e/compose.e2e-image.yml",
+      "tier": "api",
+      "tests": [],
+      "gap": true,
+      "note": "CI wiring overlay with no behavior of its own; orchestrator to decide exempt or retire"
+    },
+    {
+      "id": "feat:boot.overlay-noweb",
+      "kind": "feature",
+      "source": "test/e2e/compose.e2e-noweb.yml",
+      "tier": "infra",
+      "tests": [
+        "E2E-BOOT-01"
+      ],
+      "note": "composed into every infra scenario"
+    },
+    {
+      "id": "feat:boot.overlay-oidc",
+      "kind": "feature",
+      "source": "test/e2e/compose.e2e-oidc.yml",
+      "tier": "api",
+      "tests": [
+        "E2E-AUTH-08"
+      ]
+    },
+    {
+      "id": "feat:boot.overlay-mail",
+      "kind": "feature",
+      "source": "test/e2e/compose.e2e-mail.yml",
+      "tier": "api",
+      "tests": [],
+      "gap": true,
+      "note": "no test uses the mail catcher yet"
+    },
+    {
+      "id": "feat:boot.overlay-le",
+      "kind": "feature",
+      "source": "test/e2e/compose.e2e-le.yml",
+      "tier": "api",
+      "tests": [],
+      "gap": true,
+      "note": "no test uses pebble yet"
+    },
+    {
+      "id": "feat:boot.backup-excluded-on-fingerprint-stack",
+      "kind": "feature",
+      "source": "test/e2e/compose.e2e-fingerprint.yml",
+      "tier": "infra",
+      "tests": [],
+      "gap": true
+    }
+  ]
+}

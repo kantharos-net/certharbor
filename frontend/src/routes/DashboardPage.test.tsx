@@ -21,7 +21,9 @@ describe('dashboard page', () => {
   it('greets the signed-in user after a loading state', async () => {
     renderAsRole('manager', appRoutes, ['/'], { delayMs: 400 })
 
-    expect(await screen.findByRole('status', { name: 'Loading dashboard' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('status', { name: 'Loading dashboard' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Welcome, mia' })).toBeInTheDocument()
   })
 

@@ -20,7 +20,9 @@ describe('backups page', () => {
   it('shows a loading skeleton, then the backups with human sizes and download links', async () => {
     renderAsRole('admin', appRoutes, PATH, { delayMs: 400 })
 
-    expect(await screen.findByRole('status', { name: 'Loading backups' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('status', { name: 'Loading backups' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
     const row = (await screen.findByText('bk-1')).closest('tr')!
     expect(within(row).getByText('2.0 KB')).toBeInTheDocument()
     expect(within(row).getByRole('link', { name: 'Download' })).toHaveAttribute(

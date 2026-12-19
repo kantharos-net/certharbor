@@ -10,7 +10,9 @@ describe('notifications page', () => {
   it('shows a loading skeleton, then the stored settings with a blank password', async () => {
     renderAsRole('admin', appRoutes, PATH, { delayMs: 400 })
 
-    expect(await screen.findByRole('status', { name: 'Loading notification settings' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('status', { name: 'Loading notification settings' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
     expect(await screen.findByLabelText('Webhook URL')).toHaveValue('https://hooks.example.test/certharbor')
     expect(screen.getByLabelText('Expiry warning (days)')).toHaveValue(14)
     expect(screen.getByLabelText('Host')).toHaveValue('smtp.example.test')
@@ -144,7 +146,9 @@ describe('notifications page', () => {
     await user.click(await screen.findByRole('button', { name: 'Send test notification' }))
 
     expect(await screen.findByText('Test notification sent.')).toBeInTheDocument()
-    expect(view.calls.some((c) => c.method === 'POST' && c.path === '/api/v1/admin/notifications/test')).toBe(true)
+    expect(view.calls.some((c) => c.method === 'POST' && c.path === '/api/v1/admin/notifications/test')).toBe(
+      true,
+    )
   })
 
   it('shows the failure when the webhook test is rejected', async () => {

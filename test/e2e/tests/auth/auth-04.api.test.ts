@@ -21,7 +21,7 @@ test("E2E-AUTH-04: TOTP enrollment over the profile API", { tag: "@pr" }, async 
     expect((await jar.get("/api/v1/profile/mfa/enrollment/qr")).status(), "no QR without a pending enrollment").toBe(404);
 
     const started = await apiMutation(jar, "POST", "/api/v1/profile/mfa/enrollment");
-    expect(started.status()).toBe(200);
+    expect(started.status()).toBe(201);
     const secret = ((await started.json()) as { manualEntryKey: string }).manualEntryKey;
     expect(secret).toMatch(/^[A-Z2-7]{32}$/);
     expect(await (await jar.get("/api/v1/profile/mfa")).json()).toEqual({ enabled: false, pendingEnrollment: true });

@@ -21,7 +21,7 @@ export async function createMfaSubject(admin: AuthedContext, prefix: string): Pr
   try {
     await loginOrThrow(jar, { username, password });
     const started = await apiMutation(jar, "POST", "/api/v1/profile/mfa/enrollment");
-    expect(started.status()).toBe(200);
+    expect(started.status()).toBe(201);
     const secret = ((await started.json()) as { manualEntryKey: string }).manualEntryKey;
     const confirmed = await apiMutation(jar, "POST", "/api/v1/profile/mfa/enrollment/confirm", {
       code: await totpNow(secret),

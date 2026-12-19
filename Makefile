@@ -247,6 +247,12 @@ e2e-install: ## Install the e2e harness deps (plus chromium for a host-side run)
 	cd $(E2E_DIR) && npm ci
 	cd $(E2E_DIR) && npx playwright install chromium
 
+.PHONY: e2e-matrix-check
+e2e-matrix-check: ## Check the feature matrix against roles.golden, routeList.ts and the live test ids (run make client first)
+	cd $(E2E_DIR) && { test -d node_modules || npm ci; }
+	cd $(E2E_DIR) && { test -d node_modules/@kantharos-net/certharbor-client || npm install --no-save ../../$(CLIENT_DIR)/dist/client.tgz; }
+	cd $(E2E_DIR) && node scripts/check-feature-matrix.mjs $(MATRIX_ARGS)
+
 .PHONY: e2e-fresh
 e2e-fresh: ## Destroy every e2e volume and bring the stack back up healthy
 	$(COMPOSE) down -v

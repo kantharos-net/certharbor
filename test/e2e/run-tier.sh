@@ -23,10 +23,17 @@ case "$tier" in
 esac
 
 if [[ "$tier" == "bootstrap" ]]; then
+  # Every scenario runs even when an earlier one fails, so one broken scenario
+  # cannot hide the rest; the tier still exits nonzero.
+  failed=()
   for scenario in selfsigned provided ca-down fingerprint fatals secrets restart; do
     E2E_ARTIFACT_DIR="$repo_root/test/e2e/artifacts/bootstrap/infra/$scenario" \
-      ./test/e2e/scenario.sh "$scenario"
+      ./test/e2e/scenario.sh "$scenario" || failed+=("$scenario")
   done
+  if (( ${#failed[@]} )); then
+    echo "bootstrap scenarios failed: ${failed[*]}" >&2
+    exit 1
+  fi
   exit 0
 fi
 

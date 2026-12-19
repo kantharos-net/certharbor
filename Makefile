@@ -179,10 +179,21 @@ delivery-import: ## Import a delivery registry YAML: make delivery-import FILE=r
 	@test -n "$(FILE)" || { echo "usage: make delivery-import FILE=<path>"; exit 2; }
 	cd $(GO_DIR) && go run ./cmd/certharbor-delivery import ../$(FILE)
 
+.PHONY: coverage-backend
+coverage-backend: ## Unit-only backend coverage (no build tags) checked against .github/coverage-floors.env
+	cd $(GO_DIR) && go test -race -covermode=atomic -coverprofile=coverage.out ./... >/dev/null
+	./.github/scripts/coverage-gate.sh backend
+
+.PHONY: coverage-frontend
+coverage-frontend: ## Vitest v8 coverage checked against .github/coverage-floors.env (run make frontend-install first)
+	cd $(WEB_DIR) && npm run coverage
+	./.github/scripts/coverage-gate.sh frontend
+
+.PHONY: coverage
+coverage: coverage-backend coverage-frontend ## Print backend and frontend unit coverage totals and enforce both floors
+
 .PHONY: cover
-cover: ## Run coverage gate
-	cd $(GO_DIR) && go test -coverprofile=coverage.out ./... >/dev/null
-	cd $(GO_DIR) && COVERPROFILE=coverage.out THRESHOLD=15 bash ../.github/scripts/coverage-gate.sh
+cover: coverage-backend ## Alias of coverage-backend
 
 .PHONY: version
 version: ## Write the VERSION file into every file that carries a version

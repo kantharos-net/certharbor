@@ -50,13 +50,9 @@ jobs:
       - name: go build
         run: go build ./...
 
-      - name: go test
-        run: go test -race -coverprofile=coverage.out ./...
-
-      - name: Coverage gate
-        run: THRESHOLD=28 bash ../.github/scripts/coverage-gate.sh
-        env:
-          COVERPROFILE: coverage.out
+      - name: go test and coverage gate
+        working-directory: .
+        run: make coverage-backend
 
       - name: Upload coverage artifact
         uses: actions/upload-artifact@v7.0.2

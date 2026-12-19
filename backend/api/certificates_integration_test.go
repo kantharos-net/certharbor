@@ -24,6 +24,8 @@ import (
 	"testing"
 	"time"
 
+	"certharbor/internal/testutil"
+
 	humaapi "certharbor/api"
 	"certharbor/config"
 	appdb "certharbor/db"
@@ -36,39 +38,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/gorilla/sessions"
 )
-
-// openCertTestDB mirrors db/integration_test.go's openTestDB: same DSN
-// resolution, same InitSchema call, same truncate-and-close cleanup. It is
-// not shared code because db/integration_test.go's helper is unexported and
-// scoped to package db; certificate list/detail are the first backend/api
-// operations needing a real database (Phase 4, R23's observed-cost record:
-// list and detail are the two operations in this phase that could not be
-// proven with the nil-db handler mount_test.go's suite otherwise uses).
-func openCertTestDB(t *testing.T) *sql.DB {
-	t.Helper()
-	dsn := os.Getenv("INTEGRATION_DB_DSN")
-	if dsn == "" {
-		dsn = "postgres://certharbor_test:certharbor_test@localhost:5432/certharbor_test?sslmode=disable"
-	}
-	t.Setenv("CERTHARBOR_ADMIN_PASSWORD", "IntegrationTest123!")
-	conn, err := appdb.Connect(dsn)
-	if err != nil {
-		t.Skipf("integration DB not available (%v), skipping", err)
-	}
-	if err := appdb.InitSchema(conn); err != nil {
-		_ = conn.Close()
-		t.Fatalf("InitSchema: %v", err)
-	}
-	t.Cleanup(func() {
-		// Mirrors db/integration_test.go's openTestDB truncate list: users
-		// included, or a later test's InitSchema admin-seed collides with
-		// this one's leftover row (the failure mode this comment exists
-		// because of).
-		_, _ = conn.Exec(`TRUNCATE users, auth_log, certificates, cert_history, user_recovery_codes RESTART IDENTITY CASCADE`) //nolint:noctx // test cleanup
-		_ = conn.Close()
-	})
-	return conn
-}
 
 // newCertTestServer is newTestServerWith (mount_test.go) with a real *sql.DB
 // instead of a hardcoded nil, which list and detail need to query. It is a
@@ -148,7 +117,7 @@ func insertTestCert(t *testing.T, db *sql.DB, name, domain, status string, expir
 // expiryStatus boundaries at once, against three certificates whose expiry
 // each lands on a different side of ExpiringSoonDays (30).
 func TestListCertificates_PaginatesFiltersAndComputesExpiryStatus(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	srv := newCertTestServer(t, db)
 	client := newClient(t)
 	login(t, client, srv)
@@ -210,7 +179,7 @@ func TestListCertificates_PaginatesFiltersAndComputesExpiryStatus(t *testing.T) 
 // deep-offset guard: page*pageSize over apitypes.MaxOffset (10000) is a 422,
 // not a slow query against however many rows exist.
 func TestListCertificates_PageTimesPageSizeOverMaxOffsetIs422(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	srv := newCertTestServer(t, db)
 	client := newClient(t)
 	login(t, client, srv)
@@ -228,7 +197,7 @@ func TestListCertificates_PageTimesPageSizeOverMaxOffsetIs422(t *testing.T) {
 // exactly the shape of "a validation failed" this asserts: the certificate
 // row itself still renders, with an "err" validation rather than a 500.
 func TestGetCertificate_ReturnsDetailAndValidationsWithoutFilesystemPaths(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	srv := newCertTestServer(t, db)
 	client := newClient(t)
 	login(t, client, srv)
@@ -265,7 +234,7 @@ func TestGetCertificate_ReturnsDetailAndValidationsWithoutFilesystemPaths(t *tes
 }
 
 func TestGetCertificate_UnknownIDIs404(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	srv := newCertTestServer(t, db)
 	client := newClient(t)
 	login(t, client, srv)
@@ -361,7 +330,7 @@ func decodeJSONBody(t *testing.T, resp *http.Response) map[string]any {
 // the 201 status register.go sets for this operation specifically, and
 // that the row lands in the database.
 func TestCreateCertificate_Success(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	certsDir := t.TempDir()
 	certPEM, keyPEM := genSelfSignedPEM(t, "issue.example.com", time.Now().Add(365*24*time.Hour))
 	ca := &fakeIssueCA{certPEM: certPEM, keyPEM: keyPEM}
@@ -396,7 +365,7 @@ func TestCreateCertificate_Success(t *testing.T) {
 // and the files on disk (already inside certsDir, as a real managed
 // certificate's would be) are overwritten.
 func TestRenewCertificate_Success(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	certsDir := t.TempDir()
 	certDir := filepath.Join(certsDir, "renew-cert")
 	if err := os.MkdirAll(certDir, 0o750); err != nil {
@@ -452,7 +421,7 @@ func TestRenewCertificate_Success(t *testing.T) {
 // an admin session (not manager, Section 6's role split) hits revoke, the
 // fake CA's Revoke is called, and the row's status becomes "revoked".
 func TestRevokeCertificate_Success(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	certsDir := t.TempDir()
 	if err := appdb.InsertCert(db, &models.Certificate{
 		Name: "revoke-cert", Domain: "revoke.example.com", CertPath: "/nonexistent/revoke-cert.crt", KeyPath: "/nonexistent/revoke-cert.key",
@@ -530,7 +499,7 @@ func multipartRealCertBody(t *testing.T, name, domain string, certPEM, keyPEM []
 // end to end: a real cert+key pair, saved under CertsDir, with the row
 // readable afterward via GET /api/v1/certificates/{id}.
 func TestImportCertificateUpload_Success(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	certsDir := t.TempDir()
 	srv := newCertTestServerWithCA(t, db, &config.Config{CertsDir: certsDir}, nil)
 	client := newClient(t)
@@ -542,8 +511,8 @@ func TestImportCertificateUpload_Success(t *testing.T) {
 		r.Header.Set("Content-Type", contentType)
 		r.Header.Set("X-CSRF-Token", token)
 	})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("status = %d, want 201", resp.StatusCode)
 	}
 	body := decodeJSONBody(t, resp)
 	if body["name"] != "upload-cert" {
@@ -559,7 +528,7 @@ func TestImportCertificateUpload_Success(t *testing.T) {
 // swallowed per-item failures into a count, every item in a mixed batch
 // (one importable file, one missing file) gets its own ok/error result.
 func TestImportCertificatesByPaths_MixedBatchReportsPerItem(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	certsDir := t.TempDir()
 	goodDir := filepath.Join(certsDir, "good-item")
 	if err := os.MkdirAll(goodDir, 0o750); err != nil {
@@ -620,7 +589,7 @@ func TestImportCertificatesByPaths_MixedBatchReportsPerItem(t *testing.T) {
 // registered (insertTestCert below writes the DB row directly, matching
 // serial) must not be.
 func TestListCertificateImportCandidates_ReflectsDisk(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	certsDir := t.TempDir()
 
 	strayDir := filepath.Join(certsDir, "stray-cert")
@@ -714,7 +683,7 @@ func containsStr(list []string, want string) bool {
 // headers and body against a real file, the same filename convention
 // DownloadCert already used (handlers/certs.go).
 func TestGetCertificateCertificate_Success(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	certsDir := t.TempDir()
 	certDir := filepath.Join(certsDir, "dl-cert")
 	if err := os.MkdirAll(certDir, 0o750); err != nil {
@@ -760,7 +729,7 @@ func TestGetCertificateCertificate_Success(t *testing.T) {
 }
 
 func TestGetCertificateCertificate_UnknownIDIs404(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	srv := newCertTestServerWithCA(t, db, &config.Config{CertsDir: t.TempDir()}, nil)
 	client := newClient(t)
 	login(t, client, srv)
@@ -779,7 +748,7 @@ func TestGetCertificateCertificate_UnknownIDIs404(t *testing.T) {
 // logged, regardless of which route served it): a security-log row must
 // exist afterward naming this certificate.
 func TestGetCertificateKey_Success(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	certsDir := t.TempDir()
 	certDir := filepath.Join(certsDir, "dl-key-cert")
 	if err := os.MkdirAll(certDir, 0o750); err != nil {
@@ -837,7 +806,7 @@ func TestGetCertificateKey_Success(t *testing.T) {
 // expectations (health.go). Since no CA client is configured, Reachable
 // must be false rather than the operation failing outright.
 func TestGetCA_Success(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	rootDir := t.TempDir()
 	rootPath := filepath.Join(rootDir, "root_ca.crt")
 	rootPEM, _ := genSelfSignedPEM(t, "Test Root CA", time.Now().Add(10*365*24*time.Hour))
@@ -870,7 +839,7 @@ func TestGetCA_Success(t *testing.T) {
 }
 
 func TestGetCA_MissingRootCertIsError(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	srv := newCertTestServerWithCA(t, db, &config.Config{RootCert: filepath.Join(t.TempDir(), "absent.crt")}, nil)
 	client := newClient(t)
 	login(t, client, srv)
@@ -887,7 +856,7 @@ func TestGetCA_MissingRootCertIsError(t *testing.T) {
 // t.TempDir(), mirroring intermediateCertPath()'s convention
 // (filepath.Dir(RootCert)/intermediate_ca.crt).
 func TestGetCARoot_Success(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	rootDir := t.TempDir()
 	rootPath := filepath.Join(rootDir, "root_ca.crt")
 	rootPEM, _ := genSelfSignedPEM(t, "Test Root CA", time.Now().Add(10*365*24*time.Hour))
@@ -919,7 +888,7 @@ func TestGetCARoot_Success(t *testing.T) {
 }
 
 func TestGetCAIntermediate_Success(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	rootDir := t.TempDir()
 	rootPath := filepath.Join(rootDir, "root_ca.crt")
 	rootPEM, _ := genSelfSignedPEM(t, "Test Root CA", time.Now().Add(10*365*24*time.Hour))
@@ -958,7 +927,7 @@ func TestGetCAIntermediate_Success(t *testing.T) {
 // followed by the root with nothing else, the same ordering
 // DownloadFullChain already produced (handlers/certs.go).
 func TestGetCAChain_Success(t *testing.T) {
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	rootDir := t.TempDir()
 	rootPath := filepath.Join(rootDir, "root_ca.crt")
 	rootPEM, _ := genSelfSignedPEM(t, "Test Root CA", time.Now().Add(10*365*24*time.Hour))
@@ -997,4 +966,21 @@ func TestGetCAChain_Success(t *testing.T) {
 	if rootIdx <= gotIdx {
 		t.Fatalf("root does not follow the intermediate in the chain")
 	}
+}
+
+// initAllSchemas creates every schema the API handlers touch, mirroring the
+// startup sequence in main.go. Tests must not rely on another test (or another
+// package) having created a table first.
+func initAllSchemas(conn *sql.DB) error {
+	for _, init := range []func(*sql.DB) error{
+		appdb.InitSchema,
+		appdb.InitACMESchema,
+		appdb.InitNotificationSchema,
+		appdb.InitPasswordResetSchema,
+	} {
+		if err := init(conn); err != nil {
+			return err
+		}
+	}
+	return nil
 }

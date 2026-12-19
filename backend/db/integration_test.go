@@ -4,53 +4,23 @@ package db
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
-	"os"
 	"testing"
 	"time"
 
+	"certharbor/internal/testutil"
 	"certharbor/models"
 	"certharbor/security"
 )
 
-// testDSN returns the DSN for the integration Postgres.  In CI the
-// INTEGRATION_DB_DSN env var is set by the services: postgres job step.
-// Locally, set the same variable.
-func testDSN(t *testing.T) string {
-	t.Helper()
-	if dsn := os.Getenv("INTEGRATION_DB_DSN"); dsn != "" {
-		return dsn
-	}
-	// Default matches the CI postgres service definition.
-	return "postgres://certharbor_test:certharbor_test@localhost:5432/certharbor_test?sslmode=disable"
-}
-
-// openTestDB opens a connection, runs InitSchema, and registers a cleanup that
-// truncates all tables and closes the connection so tests are isolated.
-func openTestDB(t *testing.T) *sql.DB {
-	t.Helper()
-	t.Setenv("CERTHARBOR_ADMIN_PASSWORD", "IntegrationTest123!")
-	conn, err := Connect(testDSN(t))
-	if err != nil {
-		t.Skipf("integration DB not available (%v), skipping", err)
-	}
-	if err := InitSchema(conn); err != nil {
-		_ = conn.Close()
-		t.Fatalf("InitSchema: %v", err)
-	}
-	t.Cleanup(func() {
-		_, _ = conn.Exec(`TRUNCATE users, auth_log, certificates, cert_history, user_recovery_codes RESTART IDENTITY CASCADE`) //nolint:noctx
-		_ = conn.Close()
-	})
-	return conn
-}
-
 // TestIntegration_Connect confirms that Connect returns a working connection.
 func TestIntegration_Connect(t *testing.T) {
 	t.Setenv("CERTHARBOR_ADMIN_PASSWORD", "IntegrationTest123!")
-	conn, err := Connect(testDSN(t))
+	conn, err := Connect(testutil.DSN())
 	if err != nil {
+		if testutil.Required() {
+			t.Fatalf("DB not reachable: %v", err)
+		}
 		t.Skipf("DB not reachable: %v", err)
 	}
 	defer func() { _ = conn.Close() }()
@@ -62,7 +32,7 @@ func TestIntegration_Connect(t *testing.T) {
 // TestIntegration_InitSchema_Idempotent calls InitSchema twice and confirms the
 // second call does not error (all IF NOT EXISTS guards).
 func TestIntegration_InitSchema_Idempotent(t *testing.T) {
-	conn := openTestDB(t)
+	conn := testutil.OpenDB(t, InitSchema)
 	t.Setenv("CERTHARBOR_ADMIN_PASSWORD", "IntegrationTest123!")
 	if err := InitSchema(conn); err != nil {
 		t.Fatalf("second InitSchema (idempotency): %v", err)
@@ -71,7 +41,7 @@ func TestIntegration_InitSchema_Idempotent(t *testing.T) {
 
 // TestIntegration_UserCRUD exercises CreateUser → GetUserByUsername → GetUserByID.
 func TestIntegration_UserCRUD(t *testing.T) {
-	conn := openTestDB(t)
+	conn := testutil.OpenDB(t, InitSchema)
 
 	username := fmt.Sprintf("testuser_%d", time.Now().UnixNano())
 	hash := security.HashPassword("TestPass1!")
@@ -106,7 +76,7 @@ func TestIntegration_UserCRUD(t *testing.T) {
 
 // TestIntegration_AuthLog exercises LogAuth and GetAuthLogs.
 func TestIntegration_AuthLog(t *testing.T) {
-	conn := openTestDB(t)
+	conn := testutil.OpenDB(t, InitSchema)
 
 	if err := LogAuth(conn, "alice", "192.0.2.1", true, "login"); err != nil {
 		t.Fatalf("LogAuth success: %v", err)
@@ -125,7 +95,7 @@ func TestIntegration_AuthLog(t *testing.T) {
 
 // TestIntegration_CertCRUD exercises InsertCert, GetCert, UpdateCertStatus.
 func TestIntegration_CertCRUD(t *testing.T) {
-	conn := openTestDB(t)
+	conn := testutil.OpenDB(t, InitSchema)
 
 	serial := fmt.Sprintf("SN%d", time.Now().UnixNano())
 	now := time.Now()
@@ -168,7 +138,7 @@ func TestIntegration_CertCRUD(t *testing.T) {
 // TestIntegration_RecoveryCodes exercises ReplaceRecoveryCodes /
 // GetUnusedRecoveryCodes / UseRecoveryCode.
 func TestIntegration_RecoveryCodes(t *testing.T) {
-	conn := openTestDB(t)
+	conn := testutil.OpenDB(t, InitSchema)
 
 	username := fmt.Sprintf("rc_user_%d", time.Now().UnixNano())
 	if err := CreateUser(conn, username, security.HashPassword("Pw1!Pw1!"), "viewer"); err != nil {
@@ -213,7 +183,7 @@ func TestIntegration_RecoveryCodes(t *testing.T) {
 
 // TestIntegration_TOTPLastStep exercises GetTOTPLastStep / SetTOTPLastStep.
 func TestIntegration_TOTPLastStep(t *testing.T) {
-	conn := openTestDB(t)
+	conn := testutil.OpenDB(t, InitSchema)
 
 	username := fmt.Sprintf("totp_user_%d", time.Now().UnixNano())
 	if err := CreateUser(conn, username, security.HashPassword("Pw1!Pw1!"), "viewer"); err != nil {

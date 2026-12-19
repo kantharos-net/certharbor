@@ -16,7 +16,7 @@ interface SecurityPage {
   pageSize: number;
 }
 
-test("E2E-SEC-01: security-log pagination, search and filter", async ({ admin }) => {
+test("E2E-SEC-01: security-log pagination, search and filter", { tag: "@pr" }, async ({ admin }) => {
   test.setTimeout(180_000);
   const username = `sec01-${Date.now().toString(36)}`;
   const password = "Sec01-e2e-Pass1!";
@@ -69,7 +69,7 @@ test("E2E-SEC-01: security-log pagination, search and filter", async ({ admin })
   }
 });
 
-test("E2E-SEC-02: audited privileged actions carry the Audit prefix and the right payload", async ({ admin, manager }) => {
+test("E2E-SEC-02: audited privileged actions carry the Audit prefix and the right payload", { tag: "@pr" }, async ({ admin, manager }) => {
   const name = `sec02-${Date.now().toString(36)}`;
   const domain = `${name}.e2e.invalid`;
   const issued = await manager.send(() => apiMutation(manager.ctx, "POST", "/api/v1/certificates", { name, domain, template: "server", keyType: "EC:P-256", duration: "24h" }));

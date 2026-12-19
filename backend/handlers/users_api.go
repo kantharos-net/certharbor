@@ -63,7 +63,7 @@ func (h *Handler) ListUsers(q string, page, pageSize int) ([]UserSummary, int, e
 	if err != nil {
 		return nil, 0, err
 	}
-	since := time.Now().Add(-24 * time.Hour)
+	since := h.now().Add(-24 * time.Hour)
 
 	filtered := make([]*models.User, 0, len(users))
 	for _, u := range users {
@@ -111,7 +111,7 @@ func (h *Handler) GetUser(id int) (*UserDetail, error) {
 	if u == nil {
 		return nil, ErrUserNotFound
 	}
-	since := time.Now().Add(-24 * time.Hour)
+	since := h.now().Add(-24 * time.Hour)
 	ipBlocked := false
 	if u.LastIP != nil && *u.LastIP != "" {
 		ipBlocked = security.RL.IsBlocked(*u.LastIP)

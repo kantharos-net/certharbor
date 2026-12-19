@@ -12,7 +12,10 @@ import (
 	"sync"
 	"time"
 
+	"certharbor/acme"
 	"certharbor/config"
+	"certharbor/internal/clock"
+	datastore "certharbor/internal/store"
 	"certharbor/middleware"
 	"certharbor/models"
 	"certharbor/stepca"
@@ -36,10 +39,14 @@ var (
 
 // Handler holds the application dependencies for all HTTP handlers.
 type Handler struct {
-	db    *sql.DB
-	cfg   *config.Config
-	store *sessions.CookieStore
-	auth  AuthStore
+	db     *sql.DB
+	cfg    *config.Config
+	store  *sessions.CookieStore
+	auth   AuthStore
+	clock  clock.Clock
+	mailer Mailer
+	issuer acme.Issuer
+	data   datastore.Store
 
 	// OIDC fields, non-nil only when cfg.OIDCEnabled is true
 	oidcOAuth2Config *oauth2.Config

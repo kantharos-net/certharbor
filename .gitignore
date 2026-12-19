@@ -57,6 +57,7 @@ backend/*.exe
 
 # Coverage profiles (unit + merged integration)
 coverage.out
+frontend/coverage/
 *.coverprofile
 integration.out
 merged.out

@@ -14,7 +14,7 @@ import { FIXTURE_USERS } from "../../fixtures/test.js";
  * than hardcoded, so the test asserts the wiring rather than restating the
  * catalogue and going stale the first time a duration changes.
  */
-test("E2E-CERT-01: every template card sets the hidden inputs the handler reads", async ({ page }) => {
+test("E2E-CERT-01: every template card sets the hidden inputs the handler reads", { tag: "@pr" }, async ({ page }) => {
   const { username, password } = FIXTURE_USERS.manager;
   await page.goto(`${BASE_URL}/login`);
   await page.fill('input[name="username"]', username);

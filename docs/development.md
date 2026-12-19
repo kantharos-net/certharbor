@@ -36,13 +36,11 @@ make cover  # go test -coverprofile=coverage.out ./..., then
 
 The coverage gate itself is a floor, not a ratchet against the previous run's number: `THRESHOLD=15` is a fixed value in CI today (`backend/scripts/coverage-gate.sh`'s own comment calls it "the honest measured baseline set in PR-22"). Package coverage from a `go test -coverprofile` run (`backend/coverage.out`) is uneven: `security` 97.0%, `middleware` 90.5%, `config` 85.7% are well covered by unit tests. `le` sits at 45.8% and `handlers` at 17.0%, both leaning on integration and e2e tests rather than unit mocks for a lot of their behaviour. `db` is at 0.8% under a plain unit run because its real coverage lives behind the `integration` build tag and only shows up under `go test -tags=integration`.
 
-### DB integration tests
+### Integration tests
 
-`ci.yml`'s `db-integration` job runs against a real `postgres:16-alpine` service container:
+Integration tests carry the `//go:build integration` tag and are named `*_integration_test.go`. They live in `backend/db`, `backend/api` and `backend/handlers`, share one Postgres database, and use one helper, `testutil.OpenDB` in `backend/internal/testutil`, which connects, runs the schema init functions the test names, and truncates every public table on cleanup. `ci.yml`'s `integration` job runs `make integration` against a `postgres:16-alpine` service container.
 
-```bash
-go test -tags=integration -race -count=1 ./db/...
-```
+Prerequisites: a reachable Postgres 16 and `INTEGRATION_DB_DSN` pointing at it (default `postgres://certharbor_test:certharbor_test@localhost:5432/certharbor_test?sslmode=disable`). `make integration` runs `go test -tags=integration -p 1 -count=1 -race ./...` with `CERTHARBOR_INTEGRATION_REQUIRED=1`, so an unreachable database fails the run instead of skipping tests. Without that variable (for example a bare `go test -tags=integration`), tests skip when no database is available. `-p 1` serializes packages because they truncate the same tables. `make integration-shuffle` adds `-shuffle=on` to check that no test depends on order.
 
 ### End-to-end tests (Playwright)
 
@@ -140,7 +138,7 @@ make frontend-typecheck frontend-lint frontend-test frontend-sdk-surface fronten
 
 | Workflow | Job(s) |
 |---|---|
-| `ci.yml` | `build-test-lint`, `db-integration`, `client`, `frontend` (provenance, typecheck, lint, test, dead-surface check, build), `origin` (`proxy-routes-check`, `config-keys-check`, `backend-port-check`, the `collect.sh` service-list assertion, `nginx-lint`), `contract-negative`, `ci-gate` (fails unless the first four and `origin` all succeeded) |
+| `ci.yml` | `build-test-lint`, `integration`, `client`, `frontend` (provenance, typecheck, lint, test, dead-surface check, build), `origin` (`proxy-routes-check`, `config-keys-check`, `backend-port-check`, the `collect.sh` service-list assertion, `nginx-lint`), `contract-negative`, `ci-gate` (fails unless the first four and `origin` all succeeded) |
 | `lint-meta.yml` | `hadolint` (a matrix over `backend/Dockerfile` and `frontend/Dockerfile`), `actionlint`, `yamllint`, `style` (stylelint/eslint/djlint plus the e2e harness's own typecheck/eslint) |
 | `security.yml` | `gosec`, `govulncheck`, `gitleaks`, `trivy-fs`, `trivy-image` (both images), see [docs/security.md](security.md#supply-chain-security) |
 | `codeql.yml` | `analyze` (Go, and JavaScript and TypeScript) |

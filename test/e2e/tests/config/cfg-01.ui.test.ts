@@ -28,7 +28,7 @@ async function signIn(page: import("@playwright/test").Page): Promise<void> {
   await expect(page.getByTestId("page-dashboard")).toBeVisible();
 }
 
-test.describe("E2E-CFG-01: the CSP blocks no current SPA route", () => {
+test.describe("E2E-CFG-01: the CSP blocks no current SPA route", { tag: "@pr" }, () => {
   for (const route of spaRoutes()) {
     test(`${route.smokePath} renders without CSP violations or console errors`, async ({ page }) => {
       const errors: string[] = [];

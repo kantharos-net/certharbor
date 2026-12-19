@@ -6,48 +6,29 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"certharbor/config"
+	"certharbor/internal/testutil"
 
 	appdb "certharbor/db"
 )
 
-// openRenewerTestDB opens the integration Postgres, creates the schemas
-// runRenewal touches, and truncates the ACME tables afterwards.
-func openRenewerTestDB(t *testing.T) *sql.DB {
-	t.Helper()
-	dsn := os.Getenv("INTEGRATION_DB_DSN")
-	if dsn == "" {
-		dsn = "postgres://certharbor_test:***@localhost:5432/certharbor_test?sslmode=disable"
-	}
-	conn, err := appdb.Connect(dsn)
-	if err != nil {
-		t.Skipf("integration DB not available (%v), skipping", err)
-	}
+// initRenewerSchema creates the schemas runRenewal touches.
+func initRenewerSchema(conn *sql.DB) error {
 	if err := appdb.InitACMESchema(conn); err != nil {
-		_ = conn.Close()
-		t.Fatalf("InitACMESchema: %v", err)
+		return err
 	}
-	if err := appdb.InitNotificationSchema(conn); err != nil {
-		_ = conn.Close()
-		t.Fatalf("InitNotificationSchema: %v", err)
-	}
-	t.Cleanup(func() {
-		_, _ = conn.Exec(`TRUNCATE le_certificates, le_logs RESTART IDENTITY CASCADE`) //nolint:noctx
-		_ = conn.Close()
-	})
-	return conn
+	return appdb.InitNotificationSchema(conn)
 }
 
 // TestIntegration_RunRenewalSkipsOutOfPolicyCerts is the auto-renewer half of
 // V6: a name that has fallen outside ALLOWED_DOMAIN_SUFFIXES must stop renewing
 // itself, and must not take the rest of the run down with it.
 func TestIntegration_RunRenewalSkipsOutOfPolicyCerts(t *testing.T) {
-	conn := openRenewerTestDB(t)
+	conn := testutil.OpenDB(t, initRenewerSchema)
 	ctx := context.Background()
 
 	// Both are due: expires_at inside the 30-day renewal window.

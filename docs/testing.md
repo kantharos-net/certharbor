@@ -1,6 +1,67 @@
-# Testing
+# Testing strategy
 
-## Live-test feature matrix
+This document is the single source of truth for how certharbor tests are classified, named, run and measured. Every test belongs to exactly one tier. Tiers are defined by runtime dependencies only. Subject matter (security, rbac, certs) is expressed with tags, never with a tier.
+
+Targets: at least 85% statement coverage for the Go backend and for the SPA, each measured from unit tests that need no Docker and no database, and every application feature exercised against the real compose stack through the API and, where the feature has UI, through the browser.
+
+## Tiers
+
+| Tier | Needs at runtime | What belongs here |
+| --- | --- | --- |
+| unit | Nothing outside the process | Pure logic, handlers against fakes, SPA components and hooks, build tooling tests |
+| integration | Postgres (and optionally other real services started by the test) | Code that is only meaningful against a real database or service |
+| contract | Static files, the OpenAPI spec, a fixture nginx, git history | Checks that two artifacts agree: spec vs SDK, spec vs ledger, nginx vs Vite prefixes, docs vs config keys |
+| smoke | A running compose stack, minutes at most | A handful of checks that the stack booted and the origin answers |
+| live-api | Full compose stack, HTTP client only | Every backend feature through the public API |
+| live-ui | Full compose stack, browser | Every feature that has UI, through Playwright chromium |
+| live-infra | Full compose stack plus container control | Behaviors that need Docker access: restarts, volumes, logs, healthchecks |
+| live-bootstrap | A fresh compose project per scenario | First boot variants: self-signed, provided cert, CA down, fingerprint, fatal config errors |
+
+Security is a tag (see Tags), not a tier. `backend/security` is unit; `test/e2e/tests/security` is live-api.
+
+### unit
+
+Allowed: in-process code, loopback `httptest.Server` on an ephemeral port, `t.TempDir`, fakes and stubs, sleeps under 1s. Forbidden: Docker, Postgres, step-ca, any non-loopback network, fixed host ports, real sleeps over 1s, reading secrets from the environment.
+
+Declaration: Go files with no build tag. Any Go test that violates the allowed list must move behind the `integration` tag. Frontend: Vitest `*.test.ts(x)` colocated with the source under `frontend/src`, `frontend/vite` and `frontend/scripts`.
+
+Naming: Go `TestSubject_Behavior` (table subtests describe the case, not an index); Vitest `describe("<Component or module>")` with `it("<behavior in plain words>")`. Do not add tests that only assert shape; assert behavior and round trips.
+
+### integration
+
+Allowed: a real Postgres reached through `DATABASE_URL` or the test's own helper, other real services the test starts itself. Forbidden: the compose stack, a browser, shared state left behind between tests (each test owns its schema or truncates what it touched).
+
+Declaration: `//go:build integration` on the first line, file named `*_integration_test.go`. Run with `-tags=integration -p 1` because packages share one database.
+
+Known gap: CI job `db-integration` runs only `./db/...`. The integration files in `backend/api` (5) and `backend/handlers` (1) never run in CI today. The `make integration` card (t_6f141d6f) closes this by running `go test -tags=integration -p 1 ./...`.
+
+### contract
+
+Allowed: reading repo files, regenerating the OpenAPI spec, running a fixture nginx against a stub upstream, git history of the PR. Forbidden: the compose stack, Postgres, a browser.
+
+Declaration: shell scripts under `.github/scripts/` and Make check targets, no per-test tag. Naming: Make targets end in `-check` or `-lint`.
+
+### smoke
+
+Allowed: an already running stack, read-only requests, container status. Forbidden: mutating shared data, anything over a few minutes. Declaration: Playwright tests tagged `@smoke` plus the `preview` and `backend-port-check-running` Make targets. A smoke run is the first thing CI does after bringing the stack up so failures there stop the live tiers early.
+
+### live-api
+
+Allowed: the real backend behind nginx, Postgres, step-ca, driven by HTTP only. Declaration: Playwright project `api`, files named `<area>-<nn>.api.test.ts` or `<area>.api.test.ts` under `test/e2e/tests/<area>/`. Naming: test titles start with the stable id (`E2E-AUTH-01`) followed by the behavior. Tag with `@pr` (runs on every PR) or `@nightly` (slow or heavy).
+
+### live-ui
+
+Allowed: everything live-api allows plus a browser. Declaration: Playwright project `ui`, files named `*.ui.test.ts`. Prefer user-visible locators. Same id and tag rules as live-api. A feature with UI needs both a live-api and a live-ui test.
+
+### live-infra
+
+Allowed: Docker and compose control from the harness, restarting services, reading volumes and logs. Declaration: Playwright project `infra`, files named `*.infra.test.ts`. These tests may disturb shared state, so they run last and must restore what they change. They run on the host and reach the backend by container address.
+
+### live-bootstrap
+
+Allowed: a fresh compose project and fresh volumes per scenario, using a `test/e2e/compose.e2e-*.yml` overlay. Declaration: a scenario name accepted by `test/e2e/scenario.sh`, run through `make e2e-bootstrap SCENARIO=<name>`. Scenarios: selfsigned, provided, ca-down, fingerprint, fatals. The matching Playwright files are `test/e2e/tests/boot/boot-*.infra.test.ts` and are driven by the scenario script, not by the generic `infra` run.
+
+### Live-test feature matrix
 
 `test/e2e/features/<area>.json` maps every application feature to the live tests that cover it. `make e2e-matrix-check` (run `make client` first) fails when the matrix and the suite disagree. The same check runs in the `frontend` CI job.
 
@@ -13,3 +74,70 @@ A feature with no live test must say so with `gap: true`. The checker fails when
 `make e2e-matrix-check MATRIX_ARGS=--strict` fails on any remaining gap and is the signoff gate. `node test/e2e/scripts/check-feature-matrix.mjs --report` prints the gap list grouped by area.
 
 When you add a live test, put its id in the title, add it to the entries it covers and delete `gap: true` from them.
+
+## Tags
+
+Tags are Playwright grep tags in the title (`@smoke`, `@pr`, `@nightly`, `@security`) and, for Go, a `Security` token in the test name or a `t.Run("security/...")` subtest. A tag selects across tiers; a tier selects by runtime needs. Live tier selection uses the Playwright projects (`api`, `ui`, `infra`) combined with the `@smoke`, `@pr` and `@nightly` grep tags.
+
+## Tier map
+
+Every test location and check, assigned to exactly one tier, with its Make target and CI job.
+
+| Location or check | Tier | Make target | CI job |
+| --- | --- | --- | --- |
+| `backend/**/*_test.go` without build tag | unit | `test-unit` (alias `test`), `coverage` (alias `cover`) | `build-test-lint` (ci.yml) |
+| `frontend/src/**`, `frontend/vite`, `frontend/scripts` `*.test.ts(x)` | unit | `frontend-test`, called by `test-unit` | `frontend` (ci.yml) |
+| `backend/db/*_integration_test.go` (4) | integration | `integration` | `db-integration` (ci.yml) |
+| `backend/api/*_integration_test.go` (5), `backend/handlers/acme_renewer_integration_test.go` | integration | `integration` | `db-integration` once t_6f141d6f lands |
+| `.github/scripts/contract-gate.sh`, `make openapi` drift check, `client` generation | contract | `contract` | `contract-negative`, `client`, `client-ruby` (ci.yml) |
+| `frontend-sdk-surface` | contract | `contract` | `frontend` (ci.yml) |
+| `nginx-lint`, `proxy-routes-check`, `config-keys-check`, `backend-port-check` | contract | `contract` | `origin` (ci.yml) |
+| `version-check` | contract | `contract` | `version` (lint-meta.yml) |
+| `.github/scripts/lint-fixtures.sh` | contract | `contract` | `style` (lint-meta.yml) |
+| `preview`, `backend-port-check-running`, `@smoke` Playwright tests | smoke | `smoke` | `e2e-main` (e2e.yml), first step |
+| `test/e2e/tests/**/*.api.test.ts` (admin, audit, auth, backup, certs, csrf, dashboard, health, history, provisioners, rbac, security) | live-api | `e2e-main` (`@pr`), `e2e-nightly` (all), `e2e-quick` is a developer subset of `e2e-main` | `e2e-main` (e2e.yml); nightly job added by t_5846a055 |
+| `test/e2e/tests/**/*.ui.test.ts` (auth, certs, config, profile, spa) | live-ui | `e2e-main`, `e2e-nightly` | same as live-api |
+| `test/e2e/tests/boot/*.infra.test.ts` (driven by `scenario.sh`), `test/e2e/scenario.sh`, `compose.e2e-*.yml` | live-bootstrap | `e2e-bootstrap` | bootstrap job added by t_03f778a7 |
+| Future `*.infra.test.ts` outside `boot/` | live-infra | `e2e-nightly` | nightly job |
+
+Support targets that are not tests: `e2e-install`, `e2e-fresh`, `e2e-restart-ui`, `e2e-reset-ssl`, `e2e-seed-history`, `e2e-le-certs` (harness helpers for the live tiers). Targets that are not tests at all: `help`, `setup`, `up`, `down`, `restart`, `logs`, `ps`, `update`, `backup`, `build`, `fmt`, `lint`, `delivery-*`, `version`, `client-version`, `openapi`, `hooks`, `client`, `frontend-install`, `frontend-build`, `frontend-lint`, `frontend-typecheck`, `dev`, `clean`. Lint and typecheck gates run in CI beside the tiers but carry no tier.
+
+## Make target names
+
+Names are fixed because sibling cards reference them: `test-unit` (keep `test` as alias), `coverage` (keep `cover` as alias), `integration`, `contract`, `smoke`, `e2e-main`, `e2e-nightly`, `e2e-bootstrap`. `frontend-test` stays the SPA unit target and `test-unit` calls it. This document states the names; the cards that own each target implement it.
+
+## Coverage metric
+
+Backend: statement-weighted total from `go tool cover -func` over the unit profile, which is produced by `go test -race -covermode=atomic -coverprofile=coverage.out ./...` with no build tags, after removing profile lines whose path matches a regex in the checked-in exclusion file `backend/coverage-exclude.txt`. Single command: `make coverage`. The gate looks at the total only; per-package numbers are printed for information and never gated.
+
+Exclusions are limited to entry-point wiring and generated code: `backend/main.go`, `backend/cmd/*/main.go`, `backend/cmd/openapi/`. `backend/openapi/` and `backend/apitypes/` are excluded only if the executing card verifies they contain no hand-written logic; otherwise they count. Every added exclusion needs a one-line reason in the exclusion file and review approval.
+
+Frontend: Vitest with the v8 provider, statements metric, include `frontend/src/**`, exclude `**/*.test.*`, `**/*.d.ts`, `src/main.tsx`. `frontend/vite/**` and `frontend/scripts/**` are build tooling: their tests stay in the unit tier but do not count toward the 85%. Command: `make frontend-test` with coverage enabled.
+
+## Ratchet and floors
+
+`.github/scripts/coverage-gate.sh` currently fails below the floor and also fails above floor plus 5, so a stale floor cannot hide progress. Baseline on main 167c9cf is 30.7% with floor 28. The upper check would punish a wave that gains more than 5 points and would fail at 90.1% once the floor is 85, so the policy is:
+
+1. The floor ratchets per coverage wave: each coverage card raises it to the measured value minus 2 in the same PR.
+2. The upper check stays while the floor is below 85 and is removed when the floor reaches 85. After that the floor stays at 85 and only drops with owner approval.
+3. Floor values live in one file read by both the script and `ci.yml`, so the two cannot disagree. Implementing this belongs to t_84f5af17; this document states the policy only.
+4. The frontend gets its own floor, starting at the first measured value minus 2 and following the same rule.
+
+Wave floors are set by each card as it merges and recorded in the floors file. The end state for both backend and frontend is 85.
+
+## Flake policy
+
+Test-level retries are 0 in every tier. A test that passes on retry is indistinguishable from the intermittent regression the suite exists to catch. Infra setup steps (compose up, image pull, apt install) may retry, and each retry must log its reason. A flaky test is quarantined only with a linked issue: `test.fixme` for Playwright or `t.Skip` for Go, with the issue number in the message, for at most 14 days, after which it is fixed or deleted. Waits are bounded polls on a condition, never fixed sleeps.
+
+## Test data rules
+
+- Tests create the data they need and clean up or namespace it; no test depends on another test's leftovers or on execution order.
+- Generated identifiers (users, hostnames, certificate names) carry a per-run random suffix so parallel and repeated runs do not collide.
+- Fixtures live in `test/e2e/fixtures` and next to the Go package (`testdata/`). No real secrets, no real domains; use `example.test` style names.
+- Secrets in tests are generated at run time or are obvious dummies, and never printed in logs.
+- Integration tests own their schema or truncate what they touched; they never assume an empty database.
+- Time-dependent logic takes an injected clock in unit tests.
+
+## CI job summary
+
+Per-PR: `build-test-lint`, `frontend`, `db-integration` (becoming `integration`), `origin`, `contract-negative`, `client`, `client-ruby`, `e2e-main`. Nightly: `e2e-nightly`. Bootstrap scenarios: dedicated job. Gate jobs (`ci-gate`, `e2e-gate`) aggregate results and are the required checks.

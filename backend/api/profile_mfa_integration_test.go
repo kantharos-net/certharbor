@@ -8,10 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"certharbor/internal/testutil"
+
 	"github.com/pquerna/otp/totp"
 )
 
-// mfaTestPassword is openCertTestDB's own CERTHARBOR_ADMIN_PASSWORD value:
+// mfaTestPassword is testutil.OpenDB's own CERTHARBOR_ADMIN_PASSWORD value:
 // InitSchema seeds exactly one admin row on an empty users table, landing on
 // id=1 (RESTART IDENTITY), which is the same id testUser.ID (mount_test.go)
 // and the session/UserLoader seam here authenticate as. So the account
@@ -64,7 +66,7 @@ func enableMfaFor(t *testing.T, client *http.Client, srv string, token string) s
 // matters (password-only, code-only, both) against one real enrolled user.
 func TestDisableMfa_RequiresBothCurrentPasswordAndFreshCode(t *testing.T) {
 	const password = mfaTestPassword
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	srv := newCertTestServer(t, db)
 	client := newClient(t)
 	token := login(t, client, srv)

@@ -89,7 +89,7 @@ func (h *Handler) buildCertDetail(c *models.Certificate) (*CertDetail, []CertVal
 	}
 	add("Certificate file", "ok", c.CertPath)
 
-	now := time.Now()
+	now := h.now()
 	switch {
 	case now.Before(cert.NotBefore):
 		add("Validity window", "warn", "certificate is not valid yet")
@@ -245,7 +245,7 @@ func (h *Handler) validateCertificateChain(cert *x509.Certificate) error {
 	_, err = cert.Verify(x509.VerifyOptions{
 		Roots:         roots,
 		Intermediates: intermediates,
-		CurrentTime:   time.Now(),
+		CurrentTime:   h.now(),
 		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageAny},
 	})
 	return err

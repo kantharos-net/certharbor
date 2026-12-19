@@ -1,6 +1,7 @@
 package acme
 
 import (
+	"context"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -286,4 +287,19 @@ func loadRegistration(path string) (*registration.Resource, error) {
 		return nil, err
 	}
 	return s.Body, nil
+}
+
+// Issuer issues a certificate for an ACMEConfig. It is the seam handlers use
+// so the lego flow (network, DNS, account files) can be replaced in tests.
+type Issuer interface {
+	Issue(ctx context.Context, cfg *ACMEConfig) (*ACMEResult, error)
+}
+
+// DefaultIssuer is the production Issuer: it runs IssueCert unchanged. IssueCert
+// takes no context today, so ctx is accepted for the interface and not consulted.
+type DefaultIssuer struct{}
+
+// Issue calls IssueCert.
+func (DefaultIssuer) Issue(_ context.Context, cfg *ACMEConfig) (*ACMEResult, error) {
+	return IssueCert(cfg)
 }

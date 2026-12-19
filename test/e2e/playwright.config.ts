@@ -21,6 +21,9 @@ export default defineConfig({
   // Section 4.7: no test-level retries anywhere. A green-on-retry e2e test is
   // indistinguishable from the intermittent regression this suite exists to catch.
   retries: 0,
+  // A test that passes only on retry would fail the run; with retries 0 this is
+  // a guard against someone raising retries later.
+  failOnFlakyTests: true,
   forbidOnly: isCI,
   workers: 1,
 

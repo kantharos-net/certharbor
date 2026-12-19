@@ -7,8 +7,6 @@ import (
 	"time"
 
 	"certharbor/acme"
-
-	appdb "certharbor/db"
 )
 
 // StartRenewer starts the ACME auto-renewal loop as a panic-safe background
@@ -31,7 +29,7 @@ func (h *Handler) runRenewal() {
 	// Background context: this runs outside any HTTP request lifetime.
 	ctx := context.Background()
 
-	certs, err := appdb.GetACMECertsForRenewal(ctx, h.db)
+	certs, err := h.dataStore().GetACMECertsForRenewal(ctx)
 	if err != nil {
 		slog.Error("ACME renewal check failed", "err", err)
 		return
@@ -42,7 +40,7 @@ func (h *Handler) runRenewal() {
 	}
 	slog.Info("ACME renewal: certificates to renew", "count", len(certs))
 
-	settings, err := appdb.GetACMESettings(ctx, h.db)
+	settings, err := h.dataStore().GetACMESettings(ctx)
 	if err != nil {
 		slog.Error("ACME renewal: cannot load settings", "err", err)
 		return
@@ -56,12 +54,12 @@ func (h *Handler) runRenewal() {
 				"domain", cert.Domain, "id", cert.ID, "err", policyErr)
 			// Also to the ACME log, which is where an operator looks: a silently
 			// skipped certificate expires in thirty days.
-			appdb.AddACMELog(ctx, h.db, cert.Domain, "error",
+			h.dataStore().AddACMELog(ctx, cert.Domain, "error",
 				fmt.Sprintf("Renewal skipped: %v", policyErr))
 			continue
 		}
 		slog.Info("ACME renewing certificate", "domain", cert.Domain)
-		appdb.AddACMELog(ctx, h.db, cert.Domain, "renew", "Automatic renewal started")
+		h.dataStore().AddACMELog(ctx, cert.Domain, "renew", "Automatic renewal started")
 
 		email := cert.Email
 		if email == "" {
@@ -72,7 +70,7 @@ func (h *Handler) runRenewal() {
 			provider = settings.Provider
 		}
 
-		result, err := acme.IssueCert(&acme.ACMEConfig{
+		result, err := h.issuerOrDefault().Issue(ctx, &acme.ACMEConfig{
 			Email:        email,
 			Domain:       cert.Domain,
 			Provider:     provider,
@@ -84,10 +82,10 @@ func (h *Handler) runRenewal() {
 			DirectoryURL: h.cfg.ACMEDirectoryURL,
 		})
 		if err != nil {
-			if dbErr := appdb.UpdateACMECertStatus(ctx, h.db, cert.ID, "error", err.Error()); dbErr != nil {
+			if dbErr := h.dataStore().UpdateACMECertStatus(ctx, cert.ID, "error", err.Error()); dbErr != nil {
 				slog.Error("ACME renewal: failed to update cert status", "domain", cert.Domain, "err", dbErr)
 			}
-			appdb.AddACMELog(ctx, h.db, cert.Domain, "error", fmt.Sprintf("Renewal error: %v", err))
+			h.dataStore().AddACMELog(ctx, cert.Domain, "error", fmt.Sprintf("Renewal error: %v", err))
 			slog.Error("ACME renewal failed", "domain", cert.Domain, "err", err)
 			// Emit a notification so the failure appears in history like the manual path.
 			h.notifyAsync(
@@ -98,10 +96,10 @@ func (h *Handler) runRenewal() {
 			)
 			continue
 		}
-		if dbErr := appdb.UpdateACMECertPaths(ctx, h.db, cert.ID, result.CertPath, result.KeyPath, result.IssuedAt, result.ExpiresAt); dbErr != nil {
+		if dbErr := h.dataStore().UpdateACMECertPaths(ctx, cert.ID, result.CertPath, result.KeyPath, result.IssuedAt, result.ExpiresAt); dbErr != nil {
 			slog.Error("ACME renewal: failed to update cert paths", "domain", cert.Domain, "err", dbErr)
 		}
-		appdb.AddACMELog(ctx, h.db, cert.Domain, "renew", "Certificate renewed successfully")
+		h.dataStore().AddACMELog(ctx, cert.Domain, "renew", "Certificate renewed successfully")
 		slog.Info("ACME certificate renewed successfully", "domain", cert.Domain)
 	}
 }

@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../test/render'
@@ -37,5 +37,12 @@ describe('toast', () => {
     await userEvent.click(screen.getByText('err'))
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByText('Failed')).toBeNull()
+  })
+})
+
+describe('useToast outside a provider', () => {
+  it('throws a descriptive error', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    expect(() => render(<Trigger />)).toThrow('useToast must be used inside a ToastProvider')
   })
 })

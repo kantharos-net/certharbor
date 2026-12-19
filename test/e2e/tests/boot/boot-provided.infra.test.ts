@@ -6,7 +6,7 @@ import { backendAddress, composeArgv, composeOrThrow, logs, projectName, run, up
 import { setEnvKeys } from "../../helpers/envfile.js";
 import { parsePEM, probeTLS } from "../../helpers/openssl.js";
 
-test("E2E-BOOT-03: UI_TLS_MODE=provided leaves an operator certificate untouched", async () => {
+test("E2E-BOOT-03: UI_TLS_MODE=provided leaves an operator certificate untouched", { tag: "@bootstrap" }, async () => {
   test.setTimeout(4 * 60_000);
 
   await composeOrThrow("down", "-v");

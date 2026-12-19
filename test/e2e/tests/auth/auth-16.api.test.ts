@@ -10,7 +10,7 @@ import { disposableName, expect, test } from "../../fixtures/test.js";
  * empty-default denial; this covers the configured-default case, plus what
  * OIDC_SYNC_ROLE=false does to a later login for the same subject.
  */
-test.describe("E2E-AUTH-16: the default role applies, and a disabled sync does not revert a change", () => {
+test.describe("E2E-AUTH-16: the default role applies, and a disabled sync does not revert a change", { tag: "@pr" }, () => {
   test.skip(!FLAGS.oidc, "E2E_OIDC_ENABLED is unset: no mock IdP on the network");
 
   // Recreating certharbor-control twice is minutes of stack time rather than test time.

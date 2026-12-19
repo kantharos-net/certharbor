@@ -19,7 +19,7 @@ test.beforeAll(async () => {
   admin = await authedClient(adminCredentials());
 });
 
-test("E2E-HIST-01: history pagination via GET /api/v1/history", async () => {
+test("E2E-HIST-01: history pagination via GET /api/v1/history", { tag: "@pr" }, async () => {
   // The total is computed, never assumed: other suites (certificates,
   // provisioners) write history rows of their own, so the table is seeded
   // rather than truncated.
@@ -73,7 +73,7 @@ test("E2E-HIST-01: history pagination via GET /api/v1/history", async () => {
   expect(overlap, "page 1 and page 2 share no entries").toEqual([]);
 });
 
-test("E2E-HIST-02: the history action filter", async () => {
+test("E2E-HIST-02: the history action filter", { tag: "@pr" }, async () => {
   const filtered = await admin.call(() => listHistory({ query: { action: ["issue", "revoke"] } }));
   expect(filtered.error, "filtered request succeeded").toBeUndefined();
   const filteredActions = (filtered.data?.items ?? []).map((i: { action: string }) => i.action);
@@ -108,7 +108,7 @@ test("E2E-HIST-02: the history action filter", async () => {
   expect(controlActions, "a renew row is visible when no action filter is applied").toContain("renew");
 });
 
-test("E2E-HIST-03: the history certificate-name filter", async () => {
+test("E2E-HIST-03: the history certificate-name filter", { tag: "@pr" }, async () => {
   const subject = "e2e-server-ec-p256";
 
   const filtered = await admin.call(() => listHistory({ query: { cert: subject } }));
@@ -127,12 +127,12 @@ test("E2E-HIST-03: the history certificate-name filter", async () => {
   ).toBe(true);
 });
 
-test("E2E-HIST-04: pageSize over 200 is rejected with 422", async () => {
+test("E2E-HIST-04: pageSize over 200 is rejected with 422", { tag: "@pr" }, async () => {
   const res = await admin.call(() => listHistory({ query: { pageSize: 201 } }));
   expect(res.response?.status).toBe(422);
 });
 
-test("E2E-HIST-05: page*pageSize beyond the max offset is rejected with 422", async () => {
+test("E2E-HIST-05: page*pageSize beyond the max offset is rejected with 422", { tag: "@pr" }, async () => {
   const res = await admin.call(() => listHistory({ query: { page: 51, pageSize: 200 } }));
   expect(res.response?.status).toBe(422);
 });

@@ -21,13 +21,13 @@ async function runCommand(admin: AuthedContext, commandId: string): Promise<Cons
 
 test.describe.configure({ mode: "serial" });
 
-test("E2E-ADM-02: ca.health with the CA up", async ({ admin }) => {
+test("E2E-ADM-02: ca.health with the CA up", { tag: "@pr" }, async ({ admin }) => {
   const result = await runCommand(admin, "ca.health");
   expect(result.success).toBe(true);
   expect(result.output).toBe("ok");
 });
 
-test("E2E-ADM-03: ca.health with the CA down", async ({ admin }) => {
+test("E2E-ADM-03: ca.health with the CA down", { tag: "@pr" }, async ({ admin }) => {
   test.setTimeout(300_000);
   await composeOrThrow("stop", "step-ca");
   try {
@@ -42,7 +42,7 @@ test("E2E-ADM-03: ca.health with the CA down", async ({ admin }) => {
   }
 });
 
-test("E2E-ADM-04: the OS diagnostic commands still run", async ({ admin }) => {
+test("E2E-ADM-04: the OS diagnostic commands still run", { tag: "@pr" }, async ({ admin }) => {
   test.setTimeout(180_000);
   const commands = ["system.date", "system.hostname", "system.identity", "system.disk", "system.processes", "app.files", "openssl.version", "postgres.ready"];
   const results = new Map<string, ConsoleResult>();
@@ -56,7 +56,7 @@ test("E2E-ADM-04: the OS diagnostic commands still run", async ({ admin }) => {
   expect(results.get("system.identity")!.output).toContain("10001");
 });
 
-test("E2E-ADM-05: an unknown command_id is rejected and audited", async ({ admin }) => {
+test("E2E-ADM-05: an unknown command_id is rejected and audited", { tag: "@pr" }, async ({ admin }) => {
   const maxBefore = await psql("SELECT coalesce(max(id), 0) FROM auth_log");
   const res = await admin.send(() => apiMutation(admin.ctx, "POST", "/api/v1/admin/console/run", { commandId: "rm.rf" }));
   expect(res.status()).toBe(422);

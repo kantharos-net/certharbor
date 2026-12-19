@@ -43,7 +43,7 @@ async function issueMaterial(namePrefix: string): Promise<{ id: number; name: st
   return { id, name, certPem, keyPem };
 }
 
-test("E2E-CERT-06: import by upload succeeds via multipart through the generated client", async () => {
+test("E2E-CERT-06: import by upload succeeds via multipart through the generated client", { tag: "@pr" }, async () => {
   const material = await issueMaterial("e2e-import-upload-src");
   const importName = `e2e-import-upload-${Date.now().toString(36)}`;
   const domain = `${importName}.example.com`;
@@ -70,7 +70,7 @@ test("E2E-CERT-06: import by upload succeeds via multipart through the generated
   expect(Number(history), "an import history row exists").toBeGreaterThan(0);
 });
 
-test("E2E-CERT-07: import-candidates finds an unregistered file, and import/paths imports it manually", async () => {
+test("E2E-CERT-07: import-candidates finds an unregistered file, and import/paths imports it manually", { tag: "@pr" }, async () => {
   // A certificate whose row is deleted leaves its file behind untouched
   // (ImportCertificateUpload/Issue never delete on their own), which is
   // exactly what scanExistingCerts's already-registered check is for: no
@@ -108,7 +108,7 @@ test("E2E-CERT-07: import-candidates finds an unregistered file, and import/path
   expect(row.trim()).toBe(importedDomain);
 });
 
-test("E2E-CERT-08: import/paths rejects a path that escapes the managed certificates directory", async () => {
+test("E2E-CERT-08: import/paths rejects a path that escapes the managed certificates directory", { tag: "@pr" }, async () => {
   const name = `e2e-traversal-${Date.now().toString(36)}`;
   const before = (await psql(`SELECT count(*) FROM certificates WHERE name = '${name}'`)).trim();
   expect(before).toBe("0");
@@ -132,7 +132,7 @@ test("E2E-CERT-08: import/paths rejects a path that escapes the managed certific
   expect(after, "no row was created by the rejected item").toBe("0");
 });
 
-test("E2E-CERT-14: import/paths reports a mixed success/failure batch per item, not a swallowed count", async () => {
+test("E2E-CERT-14: import/paths reports a mixed success/failure batch per item, not a swallowed count", { tag: "@pr" }, async () => {
   const material = await issueMaterial("e2e-import-mixed-good");
   await psql(`DELETE FROM certificates WHERE id = ${material.id}`);
   const relCert = (

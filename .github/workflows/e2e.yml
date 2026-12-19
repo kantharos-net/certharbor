@@ -4,6 +4,13 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: Tier to run
+        type: choice
+        options: [smoke, pr, nightly, bootstrap]
+        default: pr
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -125,6 +132,7 @@ jobs:
             echo "WEB_HOSTNAME=certharbor-console"
             echo "PUBLIC_BASE_URL=https://certharbor-console:8443"
             echo "SESSION_SECURE=true"
+            echo "UI_HTTPS_PORT=8443"
           } >> .env
           chmod 644 secrets/*
 
@@ -134,7 +142,15 @@ jobs:
       - name: The backend publishes no host port
         run: make backend-port-check-running
 
+      - name: Run the selected tier (manual dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          E2E_USE_PREBUILT_IMAGE: "1"
+          TIER: ${{ inputs.tier }}
+        run: make e2e TIER="$TIER"
+
       - name: Run the api project
+        if: github.event_name != 'workflow_dispatch'
         run: |
           docker run --rm \
             --network step-network \
@@ -150,6 +166,7 @@ jobs:
             npx playwright test --project=api
 
       - name: Run the SPA tests of the ui project
+        if: github.event_name != 'workflow_dispatch'
         run: |
           docker run --rm \
             --network step-network \
@@ -176,7 +193,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: e2e-main-${{ github.run_attempt }}
+          name: e2e-${{ inputs.tier || 'pr' }}-${{ github.run_attempt }}
           path: |
             artifacts/
             test/e2e/artifacts/

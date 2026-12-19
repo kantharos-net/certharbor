@@ -11,7 +11,7 @@ import { expect, test } from "../../fixtures/test.js";
 
 // Every test on a flagged override stack skips with an explicit reason rather
 // than passing silently when the stack is absent (Section 2.7.1).
-test.describe("E2E-AUTH-08: OIDC login against a mock IdP", () => {
+test.describe("E2E-AUTH-08: OIDC login against a mock IdP", { tag: "@pr" }, () => {
   test.skip(!FLAGS.oidc, "E2E_OIDC_ENABLED is unset: no mock IdP on the network");
 
   const groups = mappedGroups();

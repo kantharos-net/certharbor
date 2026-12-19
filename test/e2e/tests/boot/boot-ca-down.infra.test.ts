@@ -29,7 +29,7 @@ async function runConsoleCommand(ctx: APIRequestContext, commandID: string): Pro
   return { success: body.success, output: body.output };
 }
 
-test.describe.serial("bootstrap: ca-down scenario", () => {
+test.describe.serial("bootstrap: ca-down scenario", { tag: "@bootstrap" }, () => {
   test("E2E-BOOT-02: CA down at boot, UI_TLS_MODE=stepca exhausts the retry loop and falls back", async () => {
     test.setTimeout(3 * 60_000);
 

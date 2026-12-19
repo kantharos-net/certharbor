@@ -39,7 +39,7 @@ async function waitFullyReady(ctx: APIRequestContext): Promise<void> {
   );
 }
 
-test("E2E-HLTH-01: /health is unconditional", async () => {
+test("E2E-HLTH-01: /health is unconditional", { tag: "@pr" }, async () => {
   test.setTimeout(300_000);
   const anon = await newJar();
   const seen: string[] = [];
@@ -66,7 +66,7 @@ test("E2E-HLTH-01: /health is unconditional", async () => {
   }
 });
 
-test("E2E-HLTH-03: /ready reports the CA down", async () => {
+test("E2E-HLTH-03: /ready reports the CA down", { tag: "@pr" }, async () => {
   test.setTimeout(300_000);
   const anon = await newJar();
   try {
@@ -90,7 +90,7 @@ test("E2E-HLTH-03: /ready reports the CA down", async () => {
   // Deliberately leaves step-ca stopped: E2E-HLTH-04 depends on that end state.
 });
 
-test("E2E-HLTH-04: /ready recovers when step-ca comes back", async () => {
+test("E2E-HLTH-04: /ready recovers when step-ca comes back", { tag: "@pr" }, async () => {
   test.setTimeout(300_000);
   const anon = await newJar();
   try {
@@ -141,7 +141,7 @@ test("E2E-HLTH-04: /ready recovers when step-ca comes back", async () => {
   }
 });
 
-test("E2E-HLTH-05: /ready reports the database down", async ({ admin }) => {
+test("E2E-HLTH-05: /ready reports the database down", { tag: "@pr" }, async ({ admin }) => {
   test.setTimeout(300_000);
   const anon = await newJar();
 
@@ -217,7 +217,7 @@ interface IntegrityBody {
   summary: { ok: number; warnings: number; errors: number };
 }
 
-test("E2E-HLTH-06: GET /api/v1/admin/integrity tracks live CA availability and nothing else", async ({ admin }) => {
+test("E2E-HLTH-06: GET /api/v1/admin/integrity tracks live CA availability and nothing else", { tag: "@pr" }, async ({ admin }) => {
   test.setTimeout(300_000);
 
   // GET /api/v1/admin/integrity replaces the removed GET /admin/integrity

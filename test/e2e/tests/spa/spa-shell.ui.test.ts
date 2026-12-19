@@ -62,7 +62,7 @@ async function collectViolations(page: Page): Promise<string[]> {
   return seen;
 }
 
-test.describe.serial("the SPA through the origin", () => {
+test.describe.serial("the SPA through the origin", { tag: "@pr" }, () => {
   test("E2E-SPA-01: log in, navigate, hard-refresh a deep link, log out", async ({ page }) => {
     const { username, password } = adminCredentials();
 

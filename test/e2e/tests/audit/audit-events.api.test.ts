@@ -18,7 +18,7 @@ test.beforeAll(async () => {
   admin = await authedClient(adminCredentials());
 });
 
-test("E2E-AUDIT-01: audit events pagination via GET /api/v1/audit-events", async () => {
+test("E2E-AUDIT-01: audit events pagination via GET /api/v1/audit-events", { tag: "@pr" }, async () => {
   const before = await admin.call(() => listAuditEvents({ query: { pageSize: 1 } }));
   expect(before.error, "baseline count request succeeded").toBeUndefined();
   const beforeTotal = before.data?.total ?? 0;
@@ -76,12 +76,12 @@ test("E2E-AUDIT-01: audit events pagination via GET /api/v1/audit-events", async
   expect(usernames, "the unfiltered feed carries this test's own seeded rows").toContain(username);
 });
 
-test("E2E-AUDIT-02: pageSize over 200 is rejected with 422", async () => {
+test("E2E-AUDIT-02: pageSize over 200 is rejected with 422", { tag: "@pr" }, async () => {
   const res = await admin.call(() => listAuditEvents({ query: { pageSize: 201 } }));
   expect(res.response?.status).toBe(422);
 });
 
-test("E2E-AUDIT-03: the endpoint requires an authenticated admin session", async () => {
+test("E2E-AUDIT-03: the endpoint requires an authenticated admin session", { tag: "@pr" }, async () => {
   const anon = newApiClient();
   const res = await anon.call(() => listAuditEvents({}));
   expect(res.response?.status, "no cookie, no access").toBe(401);

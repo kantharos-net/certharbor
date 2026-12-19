@@ -258,7 +258,7 @@ func sendPasswordResetMail(
 	from, to, link string,
 ) error {
 	subject, body := passwordResetMessage(link)
-	m := smtpMailer{host: host, port: port, security: securityMode, username: username, password: password, from: from}
+	m := &smtpMailer{host: host, port: port, security: securityMode, username: username, password: password, from: from}
 	return m.Send(ctx, []string{to}, subject, body)
 }
 
@@ -276,7 +276,7 @@ type smtpMailer struct {
 }
 
 // Send delivers one plain-text message to a single recipient.
-func (m smtpMailer) Send(ctx context.Context, recipients []string, subject, body string) error {
+func (m *smtpMailer) Send(ctx context.Context, recipients []string, subject, body string) error {
 	if len(recipients) != 1 {
 		return fmt.Errorf("smtp: exactly one recipient is supported, got %d", len(recipients))
 	}

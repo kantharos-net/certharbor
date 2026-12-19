@@ -94,9 +94,9 @@ Names are fixed because sibling cards reference them: `test-unit` (keep `test` a
 
 ## Coverage metric
 
-Backend: statement-weighted total from `go tool cover -func` over the unit profile, which is produced by `go test -race -covermode=atomic -coverprofile=coverage.out ./...` with no build tags, after removing profile lines whose path matches a regex in the checked-in exclusion file `backend/coverage-exclude.txt`. Single command: `make coverage`. The gate looks at the total only; per-package numbers are printed for information and never gated.
+Backend: statement-weighted total from `go tool cover -func` over the unit profile, which is produced by `go test -race -covermode=atomic -coverprofile=coverage.out ./...` with no build tags, after removing profile lines whose path matches a regex in the checked-in exclusion file `.github/coverage-exclude.txt`, with floors defined in `.github/coverage-floors.env`. Single backend command: `make coverage-backend` (`make coverage` runs backend and frontend). The gate looks at the total only; per-package numbers are printed for information and never gated.
 
-Exclusions are limited to entry-point wiring and generated code: `backend/main.go`, `backend/cmd/*/main.go`, `backend/cmd/openapi/`. `backend/openapi/` and `backend/apitypes/` are excluded only if the executing card verifies they contain no hand-written logic; otherwise they count. Every added exclusion needs a one-line reason in the exclusion file and review approval.
+Exclusions are limited to entry-point wiring and generated code: `backend/main.go`, `backend/cmd/*/main.go`, `backend/cmd/openapi/`. `backend/openapi/` and `backend/apitypes/` contain hand-written logic and are tested, not excluded. Every added exclusion needs a one-line reason in the exclusion file and review approval.
 
 Frontend: Vitest with the v8 provider, statements metric, include `frontend/src/**`, exclude `**/*.test.*`, `**/*.d.ts`, `src/main.tsx`. `frontend/vite/**` and `frontend/scripts/**` are build tooling: their tests stay in the unit tier but do not count toward the 85%. Command: `make frontend-test` with coverage enabled.
 

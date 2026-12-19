@@ -35,7 +35,7 @@ Four services, defined in `docker-compose.yml`:
 | Service | Image | Notes |
 |---|---|---|
 | `postgres` | `postgres:16-alpine` | `postgres-data` volume, healthcheck via `pg_isready` |
-| `step-ca` | `${STEP_CA_IMAGE:-smallstep/step-ca:0.30.2}` | `step-ca-data` volume, bootstrapped by `scripts/step-ca-bootstrap.sh`, publishes `9443` |
+| `step-ca` | `${STEP_CA_IMAGE:-smallstep/step-ca:0.31.0}` | `step-ca-data` volume, bootstrapped by `scripts/step-ca-bootstrap.sh`, publishes `9443` |
 | `certharbor-control` | `${BACKEND_IMAGE:-certharbor-control:${IMAGE_TAG:-local}}`, built from `backend/Dockerfile` | The Go backend. `certharbor-control-certs`, `certharbor-control-ssl`, `certharbor-console-ssl`, `certharbor-control-data`, `certharbor-control-uploads` volumes, plus a read-only mount of `step-ca-data` at `/home/step`. Publishes **no** host port. Its healthcheck is `curl -fsk https://localhost:8443/health` plus the absence of `/opt/certharbor/ssl/.fallback`, so a backend that fell back to a self-signed leaf reports unhealthy |
 | `certharbor-console` | `${WEB_IMAGE:-certharbor-console:${IMAGE_TAG:-local}}`, built from `frontend/Dockerfile` with the repository root as context | nginx, the only public origin: publishes `${UI_HTTPS_PORT:-443}` mapped to its `8443`, serves the SPA and proxies everything else to `certharbor-control`, verifying the backend's leaf. Mounts only `certharbor-console-ssl`, read-only. `init: true`, and starts only once `certharbor-control` is healthy (`depends_on: condition: service_healthy`). Its healthcheck is the image's own |
 

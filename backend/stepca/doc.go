@@ -1,14 +1,14 @@
-// Package stepca wraps github.com/smallstep/certificates/ca (pinned v0.30.2)
+// Package stepca wraps github.com/smallstep/certificates/ca (pinned v0.31.0)
 // behind the small CA interface consumed by certharbor's handlers, replacing the
 // former step/step-ca CLI subprocess calls (handlers/stepcli.go, deleted).
 //
-// # Phase 0 spike findings (re-confirmed against the v0.30.2 module source,
+// # Phase 0 spike findings (re-confirmed against the v0.31.0 module source,
 // go.sum-pinned; see plans/step-cli-to-ca-lib-swap.md Phase 0)
 //
 // All facts below were re-confirmed by running `go doc` against the actually
-// fetched v0.30.2 tag (not just re-read from the plan) and, where noted, by
+// fetched v0.31.0 tag (not just re-read from the plan) and, where noted, by
 // reading the module source directly under
-// $GOMODCACHE/github.com/smallstep/certificates@v0.30.2.
+// $GOMODCACHE/github.com/smallstep/certificates@v0.31.0.
 //
 //   - ca.NewClient(endpoint string, opts ...ClientOption) (*Client, error) and
 //     ca.WithRootFile(filename string) ClientOption exist with these exact

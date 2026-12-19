@@ -138,7 +138,7 @@ Nothing else in Section 3 is expected red. In particular E2E-AUTH-11 through E2E
 
 ### 2.1 Compose stack
 
-Standard stack: `docker-compose.yml` with `postgres` (16-alpine), `step-ca` (`smallstep/step-ca:0.30.2`), `certharbor` (built from `backend/Dockerfile`). Bring up with:
+Standard stack: `docker-compose.yml` with `postgres` (16-alpine), `step-ca` (`smallstep/step-ca:0.31.0`), `certharbor` (built from `backend/Dockerfile`). Bring up with:
 
 ```
 cp .env.example .env
@@ -316,7 +316,7 @@ All three items below are decided: the change will be made, not fallen back on. 
 
 This alone is not enough to make the value reachable in a test: `docker-compose.yml`'s `certharbor` environment block has no `UI_CERT_DURATION` key either, so the compose-side half of this prerequisite is the passthrough already specified on `compose.e2e-config.yml` in Sections 2.7.1 and 2.5. The two halves must land together; landing `config.Load`'s side without the compose passthrough (or vice versa) is a silent no-op, since the container never sees the variable, or the code never reads it, and E2E-RENEW-01 would still be exercising the fallback `8760h` while believing it configured something. E2E-RENEW-01's preconditions name both halves.
 
-Lowering `STEPCA_MAX_TLS_CERT_DURATION` is not an alternative. `validityValidator.Valid` in smallstep/certificates v0.30.2 **rejects** an over-long request with a 403 and the message `requested duration of %v is more than the authorized maximum certificate duration of %v`, rather than clamping. Against a hardcoded `8760h` request and a short maximum, every issuance attempt fails, `ensureUICert` falls back to self-signed, and the renewer then computes its sleep from the ten-year self-signed certificate and waits about 6.7 years. The job hangs until the CI timeout on every run.
+Lowering `STEPCA_MAX_TLS_CERT_DURATION` is not an alternative. `validityValidator.Valid` in smallstep/certificates v0.31.0 **rejects** an over-long request with a 403 and the message `requested duration of %v is more than the authorized maximum certificate duration of %v`, rather than clamping. Against a hardcoded `8760h` request and a short maximum, every issuance attempt fails, `ensureUICert` falls back to self-signed, and the renewer then computes its sleep from the ten-year self-signed certificate and waits about 6.7 years. The job hangs until the CI timeout on every run.
 
 **Fallback contract, if this fails to land:** E2E-RENEW-01 is deleted rather than shipped red.
 
@@ -1626,7 +1626,7 @@ Preconditions for the whole section: logged in as admin.
 
 *Assertions:*
 - `Result.Success=true`, `Result.ExitCode=0`.
-- The **second** line of the output matches `^smallstep/certificates v0\.30\.2$` exactly (`appVersionNativeFn`, `handlers/admin_console.go:168-182`). This is the only runtime-observable check that the pinned library version in the built image is the intended one, which is Risk R3, and it changes the moment a dependency bump lands.
+- The **second** line of the output matches `^smallstep/certificates v0\.31\.0$` exactly (`appVersionNativeFn`, `handlers/admin_console.go:168-182`). This is the only runtime-observable check that the pinned library version in the built image is the intended one, which is Risk R3, and it changes the moment a dependency bump lands.
 - Do **not** assert on the first line. The Dockerfile passes no `-X` ldflags, so `Version`, `BuildDate` and `GitCommit` are their compile-time defaults and asserting them tests a constant. For the same reason, `!= "unknown"` on the library version is too weak: it passes against any resolved version at all, including a downgrade.
 - `/admin/security` gains a row containing `console.run id=app.version` with a non-empty `duration=` field. That row is the black-box shadow of Risk R6's allowlist invariant: a native command special-cased outside the common wrapper would still produce output but would emit no such row.
 
@@ -2400,7 +2400,7 @@ Only the runtime-observable criteria from the removed step CLI to `ca` library s
 |---|---|---|
 | **R1** the `step`-backed flows move in-process | E2E-BOOT-01 (root fetch and leaf issuance in one boot, no `step` binary, no `step` invocation in `entrypoint.sh`), E2E-BOOT-04 (self-signed generation in-process), E2E-RENEW-01 (renewal) | **conditional.** Four flows actually moved: root fetch, leaf issuance, self-signed generation and renewal. The first three are discharged. Renewal is discharged only if E2E-RENEW-01 is written, which depends on the Section 2.7.4 prerequisite; without it that flow has no coverage. `which step` failing proves the binary is gone, not that the flows moved, which is why the log-line assertions carry this row |
 | **R2** CA client construction must never crash the process | E2E-BOOT-09 (construction failure, `CA client unavailable`, and the no-negative-caching property), E2E-BOOT-02, E2E-ADM-03, E2E-PROV-02, E2E-HLTH-03 | **discharged only with E2E-BOOT-09.** The other four exercise a reachable-but-down CA, which is the *call* failure path. R2 is about construction failure on a missing or bad root PEM, which the stock stack makes impossible |
-| **R3** `smallstep/certificates` pinned to v0.30.2 | E2E-ADM-01 | discharged. The exact-tag regex on the second output line is the only runtime-observable pin check that exists, and a Dependabot bump changes it |
+| **R3** `smallstep/certificates` pinned to v0.31.0 | E2E-ADM-01 | discharged. The exact-tag regex on the second output line is the only runtime-observable pin check that exists, and a Dependabot bump changes it |
 | **R4-keytype** local key generation must honour the requested key type | E2E-CERT-01 (per-row public-key assertion plus the cross-row distinctness check) | discharged. The distinctness check is what catches the stuck-on-EC-P-256 regression the risk describes |
 | **R4-shape** the locally built CSR must match `CreateSignRequest`'s subject and SAN shape | E2E-CERT-01 (`DNSNames` length exactly 1, equal to `[domain]`, plus `CN=domain`) | discharged **only** with the length assertion. "Contains the domain" is satisfied by both a CN-only and a DNSNames-only CSR, which are precisely the two wrong shapes |
 | **R5** larger transitive dependency graph | none | out of scope by design. `go mod graph` and the image scanners own this |

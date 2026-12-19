@@ -72,7 +72,7 @@ test("E2E-ADM-01 (JSON): app.version pins the certificates library", async () =>
   // compile-time defaults with no -X ldflags set.
   const lines = (run.data?.output ?? "").split("\n");
   expect(lines[1], "Risk R3: the pinned certificates library in the built image").toMatch(
-    /smallstep\/certificates v0\.30\.2/,
+    /smallstep\/certificates v0\.31\.0/,
   );
 
   const security = await admin.call(() => listSecurityEvents({ query: { pageSize: 200 } }));

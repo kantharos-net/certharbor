@@ -86,7 +86,7 @@ Every variable below is read in `backend/config/config.go` unless noted otherwis
 | `PASSWORD_FILE` | `/opt/certharbor/data/provisioner_password` | Yes (hardcoded) | Path to the provisioner password file inside the container |
 | `PROVISIONER_PASSWORD` | empty | entrypoint.sh only | Plain-env fallback, written to `$PASSWORD_FILE` by the entrypoint when the file does not exist. Prefer `secrets/ca_password` |
 | `PROVISIONER_PASSWORD_FILE` | `/run/secrets/ca_password` | Yes (as `PROVISIONER_PASSWORD_FILE`, entrypoint.sh only) | Docker secret path for the provisioner password. The `/run/secrets/ca_password` default is `entrypoint.sh`'s own shell fallback, not something `config.go` reads |
-| `STEP_CA_IMAGE` | `smallstep/step-ca:0.30.2` | Yes | step-ca image tag, also used for CA integrity verification |
+| `STEP_CA_IMAGE` | `smallstep/step-ca:0.31.0` | Yes | step-ca image tag, also used for CA integrity verification |
 | `STEPCA_DEFAULT_TLS_CERT_DURATION` | `8760h` | Yes, on the `step-ca` service only | Read by `scripts/step-ca-bootstrap.sh` and the step-ca container directly, not by the Go app. Default cert lifetime applied during step-ca initialisation |
 | `STEPCA_MAX_TLS_CERT_DURATION` | `87600h` | Yes, on the `step-ca` service only | Same script/container. Maximum cert lifetime applied during step-ca initialisation |
 

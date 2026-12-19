@@ -7,6 +7,7 @@ import {
 } from "@kantharos-net/certharbor-client";
 import { composeOrThrow, waitHealthy } from "../../helpers/compose.js";
 import { ApiSession, authedClient, newApiClient } from "../../helpers/apiClient.js";
+import { assertMatchesSpec } from "../../helpers/contract.js";
 import { adminCredentials } from "../../fixtures/test.js";
 import { expect, test } from "@playwright/test";
 
@@ -125,6 +126,7 @@ test("E2E-ADM-06 (JSON): the console allowlist is a fixed, small set", { tag: "@
 test("E2E-ADM-07 (JSON): the /admin/about preflight check list, ordered", { tag: "@pr" }, async () => {
   const about = await admin.call(() => getAdminAbout());
   expect(about.error).toBeUndefined();
+  assertMatchesSpec("get", "/api/v1/admin/about", 200, about.data);
   const names = (about.data?.checks ?? []).map((c: { name: string }) => c.name);
   expect(names, "the ordered check-name list matches the Section 2.7.5 calibration").toEqual(
     PREFLIGHT_CHECK_NAMES,

@@ -187,3 +187,22 @@ func TestLockoutMessageNamesLimitWindow(t *testing.T) {
 		t.Errorf("LockoutMessage: want %q got %q", want, got)
 	}
 }
+
+func TestHashPasswordPanicsWhenBcryptRejectsInput(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("expected panic for password over bcrypt's 72 byte limit")
+		}
+	}()
+	HashPassword(strings.Repeat("a", 73))
+}
+
+func TestRateLimiterLeftNeverGoesNegative(t *testing.T) {
+	rl := NewRateLimiter()
+	for i := 0; i < LimitCount+3; i++ {
+		rl.Register("10.9.9.9")
+	}
+	if got := rl.Left("10.9.9.9"); got != 0 {
+		t.Fatalf("Left = %d, want 0 after exceeding the limit", got)
+	}
+}

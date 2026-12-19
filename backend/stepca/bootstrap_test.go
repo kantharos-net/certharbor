@@ -111,3 +111,11 @@ func TestFetchRootByFingerprint_Unreachable(t *testing.T) {
 		t.Fatal("expected an error for an unreachable CA, got nil")
 	}
 }
+
+// TestFetchRootByFingerprint_InvalidURL confirms a malformed CA URL fails at
+// client construction, before any network I/O.
+func TestFetchRootByFingerprint_InvalidURL(t *testing.T) {
+	if _, err := FetchRootByFingerprint(context.Background(), "://bad url", "abc"); err == nil {
+		t.Fatal("expected an error for an invalid CA URL, got nil")
+	}
+}

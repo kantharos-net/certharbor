@@ -14,14 +14,14 @@ import (
 	"time"
 
 	appdb "certharbor/db"
-	"certharbor/internal/testutil"
+	"certharbor/internal/testutil/pgtest"
 	"certharbor/security"
 )
 
 // Phase 8 (plans/frontend-backend-split.md Section 8 "Phase 8. Profile and
 // MFA", Section 6): the three public password-reset operations. Needs a real
 // database the same way certificates_integration_test.go's list/detail suite
-// does, so this reuses testutil.OpenDB/newCertTestServer from that file
+// does, so this reuses pgtest.OpenDB/newCertTestServer from that file
 // rather than duplicating the DSN/InitSchema/truncate plumbing.
 
 func pwResetTokenHash(raw string) string {
@@ -84,7 +84,7 @@ func pwResetPost(t *testing.T, client *http.Client, srvURL, path, csrf string, b
 // not, across both a found-and-active account and an unknown address, so a
 // caller cannot learn account existence from the response.
 func TestRequestPasswordReset_NoEnumeration(t *testing.T) {
-	conn := testutil.OpenDB(t, initAllSchemas)
+	conn := pgtest.OpenDB(t, initAllSchemas)
 	srv := newCertTestServer(t, conn)
 	defer srv.Close()
 
@@ -116,7 +116,7 @@ func TestRequestPasswordReset_NoEnumeration(t *testing.T) {
 // handlers.RequestPasswordReset (inactive account, account with no email):
 // each must still answer 202 with the same empty body as the happy path.
 func TestRequestPasswordReset_InactiveAndNoEmail(t *testing.T) {
-	conn := testutil.OpenDB(t, initAllSchemas)
+	conn := pgtest.OpenDB(t, initAllSchemas)
 	srv := newCertTestServer(t, conn)
 	defer srv.Close()
 
@@ -148,7 +148,7 @@ func TestRequestPasswordReset_InactiveAndNoEmail(t *testing.T) {
 // TestValidatePasswordReset_InvalidToken confirms a garbage token is
 // rejected, mapped onto the same problem type confirm uses.
 func TestValidatePasswordReset_InvalidToken(t *testing.T) {
-	conn := testutil.OpenDB(t, initAllSchemas)
+	conn := pgtest.OpenDB(t, initAllSchemas)
 	srv := newCertTestServer(t, conn)
 	defer srv.Close()
 
@@ -167,7 +167,7 @@ func TestValidatePasswordReset_InvalidToken(t *testing.T) {
 // prefetcher hitting this operation first does not break the real
 // recipient's later confirm.
 func TestValidatePasswordReset_DoesNotConsume(t *testing.T) {
-	conn := testutil.OpenDB(t, initAllSchemas)
+	conn := pgtest.OpenDB(t, initAllSchemas)
 	srv := newCertTestServer(t, conn)
 	defer srv.Close()
 
@@ -201,7 +201,7 @@ func TestValidatePasswordReset_DoesNotConsume(t *testing.T) {
 // TestConfirmPasswordReset_SingleUse confirms the token is consumed on a
 // successful confirm: a second confirm with the same token must be refused.
 func TestConfirmPasswordReset_SingleUse(t *testing.T) {
-	conn := testutil.OpenDB(t, initAllSchemas)
+	conn := pgtest.OpenDB(t, initAllSchemas)
 	srv := newCertTestServer(t, conn)
 	defer srv.Close()
 
@@ -232,7 +232,7 @@ func TestConfirmPasswordReset_SingleUse(t *testing.T) {
 // TestConfirmPasswordReset_WeakPasswordRejected confirms the policy from
 // security.ValidatePassword is still enforced on this new operation.
 func TestConfirmPasswordReset_WeakPasswordRejected(t *testing.T) {
-	conn := testutil.OpenDB(t, initAllSchemas)
+	conn := pgtest.OpenDB(t, initAllSchemas)
 	srv := newCertTestServer(t, conn)
 	defer srv.Close()
 

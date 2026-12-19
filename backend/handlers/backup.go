@@ -15,7 +15,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -314,7 +313,7 @@ func (h *Handler) writePGDump(ctx context.Context, path string) error {
 
 	args := []string{"-h", info.host, "-p", info.port, "-U", info.user, "-d", info.db, "--no-owner", "--no-privileges"}
 	//nolint:gosec // G204: pg_dump is a known binary; args are DB connection params from config, not user input
-	cmd := exec.CommandContext(timeoutCtx, "pg_dump", args...)
+	cmd := commandContext(timeoutCtx, "pg_dump", args...)
 	// Pass PGPASSFILE rather than PGPASSWORD to keep the password off /proc.
 	env := make([]string, 0, len(os.Environ())+1)
 	for _, e := range os.Environ() {

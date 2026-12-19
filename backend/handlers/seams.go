@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"os/exec"
 	"time"
 
 	"certharbor/acme"
@@ -20,6 +21,15 @@ func (h *Handler) dataStore() datastore.Store {
 	}
 	return datastore.NewDB(h.db)
 }
+
+// hasStore reports whether any data store is available: an injected one or a
+// non-nil database handle.
+func (h *Handler) hasStore() bool { return h.data != nil || h.db != nil }
+
+// commandContext is the exec seam for every subprocess the handlers launch
+// (pg_dump, health probes, admin console). Tests swap it for a helper-process
+// fake; such tests must not use t.Parallel.
+var commandContext = exec.CommandContext
 
 // SetIssuer replaces the ACME issuer. Tests are the only caller.
 func (h *Handler) SetIssuer(i acme.Issuer) { h.issuer = i }

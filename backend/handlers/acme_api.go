@@ -438,7 +438,7 @@ func (h *Handler) UpdateACMESettingsAPI(ctx context.Context, patch *ACMESettings
 // (handlers/notifications.go's comment): the huma session middleware never
 // populates the gorilla-session "username" key h.auditSecurity reads.
 func (h *Handler) AuditACMESettingsSave(username string) {
-	if username == "" || h.db == nil {
+	if username == "" || !h.hasStore() {
 		return
 	}
 	_ = h.dataStore().LogAuth(username, "", true, auditPrefix+"acme.settings.save (api)")

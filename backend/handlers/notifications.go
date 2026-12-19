@@ -194,7 +194,7 @@ func (h *Handler) AuditNotificationsSave(r *http.Request, username string) {
 }
 
 func (h *Handler) notifyAsync(eventKey, eventType, severity, title, message string, meta map[string]string) {
-	if h.db == nil {
+	if !h.hasStore() {
 		return
 	}
 	safeGo("notify:"+eventType, func() {

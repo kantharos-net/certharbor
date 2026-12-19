@@ -1,0 +1,8 @@
+# Backend coverage exclusions. One extended regex per line, matched against the
+# file path of each coverage profile block (module path, for example
+# certharbor/cmd/openapi/main.go). Blank lines and # comments are ignored.
+# Applied by .github/scripts/coverage-gate.sh before any figure is computed.
+# Add an entry only for code with no logic worth testing; justify it here.
+
+# Spec generator tool, run by `make openapi` and checked by CI via a diff.
+^certharbor/cmd/openapi/

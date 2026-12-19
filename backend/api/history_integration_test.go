@@ -12,7 +12,7 @@ import (
 
 	"certharbor/config"
 	appdb "certharbor/db"
-	"certharbor/internal/testutil"
+	"certharbor/internal/testutil/pgtest"
 	"certharbor/stepca"
 )
 
@@ -20,7 +20,7 @@ import (
 // against history specifically: 30 rows, no pageSize on the request, must
 // come back as a 25-item first page.
 func TestListHistory_AbsentPageSizeDefaultsTo25(t *testing.T) {
-	db := testutil.OpenDB(t, initAllSchemas)
+	db := pgtest.OpenDB(t, initAllSchemas)
 	srv := newCertTestServer(t, db)
 	client := newClient(t)
 	login(t, client, srv)
@@ -50,7 +50,7 @@ func TestListHistory_AbsentPageSizeDefaultsTo25(t *testing.T) {
 // real operation (filters, envelope and all), produce 60 distinct ids
 // across 6 pages with no repeat and no omission.
 func TestListHistory_TiedTimestampPaginationThroughHTTP(t *testing.T) {
-	db := testutil.OpenDB(t, initAllSchemas)
+	db := pgtest.OpenDB(t, initAllSchemas)
 	srv := newCertTestServer(t, db)
 	client := newClient(t)
 	login(t, client, srv)
@@ -117,7 +117,7 @@ func (f *fakeProvisionerCA) Revoke(context.Context, string, string) error { retu
 // TestListProvisioners_Success proves listProvisioners against a fake CA
 // client returning a fixed provisioner list.
 func TestListProvisioners_Success(t *testing.T) {
-	db := testutil.OpenDB(t, initAllSchemas)
+	db := pgtest.OpenDB(t, initAllSchemas)
 	ca := &fakeProvisionerCA{list: []stepca.ProvisionerInfo{
 		{Name: "admin", Type: "JWK"},
 		{Name: "acme", Type: "ACME"},
@@ -144,7 +144,7 @@ func TestListProvisioners_Success(t *testing.T) {
 // template route it replaces): a CA client that errors on Provisioners
 // must not fail the whole response.
 func TestListProvisioners_DegradesToEmptyOnCAError(t *testing.T) {
-	db := testutil.OpenDB(t, initAllSchemas)
+	db := pgtest.OpenDB(t, initAllSchemas)
 	ca := &fakeProvisionerCA{err: context.DeadlineExceeded}
 	srv := newCertTestServerWithCA(t, db, &config.Config{}, ca)
 	client := newClient(t)

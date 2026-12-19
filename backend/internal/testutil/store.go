@@ -353,7 +353,7 @@ func (f *FakeStore) UseRecoveryCode(codeID int) error {
 	return sql.ErrNoRows
 }
 
-func (f *FakeStore) CreateTempUser(username, hash, role string, expiresAt time.Time, note string) (int, error) {
+func (f *FakeStore) CreateTempUser(username, _, role string, expiresAt time.Time, note string) (int, error) {
 	u, err := f.begin("CreateTempUser")
 	defer u()
 	if err != nil {

@@ -61,6 +61,20 @@ Allowed: Docker and compose control from the harness, restarting services, readi
 
 Allowed: a fresh compose project and fresh volumes per scenario, using a `test/e2e/compose.e2e-*.yml` overlay. Declaration: a scenario name accepted by `test/e2e/scenario.sh`, run through `make e2e-bootstrap SCENARIO=<name>`. Scenarios: selfsigned, provided, ca-down, fingerprint, fatals. The matching Playwright files are `test/e2e/tests/boot/boot-*.infra.test.ts` and are driven by the scenario script, not by the generic `infra` run.
 
+### Live-test feature matrix
+
+`test/e2e/features/<area>.json` maps every application feature to the live tests that cover it. `make e2e-matrix-check` (run `make client` first) fails when the matrix and the suite disagree. The same check runs in the `frontend` CI job.
+
+Entries have three kinds of id. `op:<METHOD> <path>` is one row of `backend/testdata/roles.golden`, and the checker requires every row to appear. `route:<path>` is one path in `frontend/src/routes/routeList.ts`, plus `route:*` for the NotFound catch-all, and the checker requires every one to appear. `feat:<area>.<slug>` is a hand-curated feature (delivery service, notifications, OIDC, overlays and so on); the checker cannot prove these are complete, so review them in the PR that changes them.
+
+Each entry has `tier` (`api`, `ui` or `infra`), `tests` (the `E2E-<AREA>-<NN>` ids carried in Playwright test titles, resolved with `npx playwright test --list --reporter=json`, so no stack is needed) and optionally `gap`, `note` and `exempt`. An `op` needs a test in the `api` project and a `route` needs one in the `ui` project. The `sweeps` array (rbac and csrf) lists tests that touch every route; they never count as coverage.
+
+A feature with no live test must say so with `gap: true`. The checker fails when a gap entry has a test (remove the flag, so gaps only shrink), when an entry without a test is not marked, when an id in a test title is absent from the matrix, and when a matrix id has no test. `exempt` is allowed only for `/api/v1/_spike/` operations.
+
+`make e2e-matrix-check MATRIX_ARGS=--strict` fails on any remaining gap and is the signoff gate. `node test/e2e/scripts/check-feature-matrix.mjs --report` prints the gap list grouped by area.
+
+When you add a live test, put its id in the title, add it to the entries it covers and delete `gap: true` from them.
+
 ## Tags
 
 Tags are Playwright grep tags in the title (`@smoke`, `@pr`, `@nightly`, `@security`) and, for Go, a `Security` token in the test name or a `t.Run("security/...")` subtest. A tag selects across tiers; a tier selects by runtime needs. Live tier selection uses the Playwright projects (`api`, `ui`, `infra`) combined with the `@smoke`, `@pr` and `@nightly` grep tags.
@@ -94,9 +108,9 @@ Names are fixed because sibling cards reference them: `test-unit` (keep `test` a
 
 ## Coverage metric
 
-Backend: statement-weighted total from `go tool cover -func` over the unit profile, which is produced by `go test -race -covermode=atomic -coverprofile=coverage.out ./...` with no build tags, after removing profile lines whose path matches a regex in the checked-in exclusion file `backend/coverage-exclude.txt`. Single command: `make coverage`. The gate looks at the total only; per-package numbers are printed for information and never gated.
+Backend: statement-weighted total from `go tool cover -func` over the unit profile, which is produced by `go test -race -covermode=atomic -coverprofile=coverage.out ./...` with no build tags, after removing profile lines whose path matches a regex in the checked-in exclusion file `.github/coverage-exclude.txt`, with floors defined in `.github/coverage-floors.env`. Single backend command: `make coverage-backend` (`make coverage` runs backend and frontend). The gate looks at the total only; per-package numbers are printed for information and never gated.
 
-Exclusions are limited to entry-point wiring and generated code: `backend/main.go`, `backend/cmd/*/main.go`, `backend/cmd/openapi/`. `backend/openapi/` and `backend/apitypes/` are excluded only if the executing card verifies they contain no hand-written logic; otherwise they count. Every added exclusion needs a one-line reason in the exclusion file and review approval.
+Exclusions are limited to entry-point wiring and generated code: `backend/main.go`, `backend/cmd/*/main.go`, `backend/cmd/openapi/`. `backend/openapi/` and `backend/apitypes/` contain hand-written logic and are tested, not excluded. Every added exclusion needs a one-line reason in the exclusion file and review approval.
 
 Frontend: Vitest with the v8 provider, statements metric, include `frontend/src/**`, exclude `**/*.test.*`, `**/*.d.ts`, `src/main.tsx`. `frontend/vite/**` and `frontend/scripts/**` are build tooling: their tests stay in the unit tier but do not count toward the 85%. Command: `make frontend-test` with coverage enabled.
 

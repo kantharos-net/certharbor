@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -236,5 +237,107 @@ func TestIssueCertificate_AllKeyTypes(t *testing.T) {
 				t.Errorf("CommonName = %q, want %q", leaf.Subject.CommonName, domain)
 			}
 		})
+	}
+}
+
+func newIssueClient(t *testing.T, mux *http.ServeMux, f *caFixture) (*Client, IssueRequest) {
+	t.Helper()
+	cfg := f.start(t, mux)
+	c, err := New(cfg)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	return c, IssueRequest{
+		Domain:       "example.com",
+		Duration:     time.Hour,
+		KeyType:      "EC:P-256",
+		Provisioner:  cfg.Provisioner,
+		PasswordFile: cfg.PasswordFile,
+	}
+}
+
+func TestIssueCertificate_Errors(t *testing.T) {
+	t.Run("missing password file", func(t *testing.T) {
+		f := newCAFixture(t)
+		c, req := newIssueClient(t, f.baseMux(), f)
+		req.PasswordFile = filepath.Join(t.TempDir(), "absent")
+		if _, _, err := c.IssueCertificate(t.Context(), req); err == nil || !strings.Contains(err.Error(), "reading provisioner password file") {
+			t.Fatalf("error = %v, want password file read failure", err)
+		}
+	})
+
+	t.Run("wrong provisioner password", func(t *testing.T) {
+		f := newCAFixture(t)
+		c, req := newIssueClient(t, f.baseMux(), f)
+		bad := filepath.Join(t.TempDir(), "pw")
+		if err := os.WriteFile(bad, []byte("not-the-password"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		req.PasswordFile = bad
+		if _, _, err := c.IssueCertificate(t.Context(), req); err == nil || !strings.Contains(err.Error(), "loading provisioner") {
+			t.Fatalf("error = %v, want provisioner load failure", err)
+		}
+	})
+
+	t.Run("unknown provisioner", func(t *testing.T) {
+		f := newCAFixture(t)
+		c, req := newIssueClient(t, f.baseMux(), f)
+		req.Provisioner = "nope"
+		if _, _, err := c.IssueCertificate(t.Context(), req); err == nil || !strings.Contains(err.Error(), "loading provisioner") {
+			t.Fatalf("error = %v, want provisioner load failure", err)
+		}
+	})
+
+	t.Run("unsupported key type", func(t *testing.T) {
+		f := newCAFixture(t)
+		c, req := newIssueClient(t, f.baseMux(), f)
+		req.KeyType = "DSA:1024"
+		if _, _, err := c.IssueCertificate(t.Context(), req); err == nil || !strings.Contains(err.Error(), "unsupported key type") {
+			t.Fatalf("error = %v, want unsupported key type", err)
+		}
+	})
+
+	t.Run("sign rejected by CA", func(t *testing.T) {
+		f := newCAFixture(t)
+		base := f.baseMux()
+		mux := http.NewServeMux()
+		mux.Handle("/health", base)
+		mux.Handle("/provisioners", base)
+		mux.HandleFunc("/sign", func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "denied", http.StatusForbidden)
+		})
+		c, req := newIssueClient(t, mux, f)
+		if _, _, err := c.IssueCertificate(t.Context(), req); err == nil || !strings.Contains(err.Error(), "sign request") {
+			t.Fatalf("error = %v, want sign request failure", err)
+		}
+	})
+}
+
+func TestGenerateKey_Errors(t *testing.T) {
+	for _, kt := range []string{"EC:P-521", "RSA:abc", "", "ED25519"} {
+		if _, err := generateKey(kt); err == nil {
+			t.Errorf("generateKey(%q): expected error", kt)
+		}
+	}
+}
+
+func TestBundleChainPEM(t *testing.T) {
+	if _, err := bundleChainPEM(nil); err == nil {
+		t.Error("empty chain: expected error")
+	}
+	f := newCAFixture(t)
+	out, err := bundleChainPEM([]api.Certificate{{}, api.NewCertificate(f.caCert)})
+	if err != nil {
+		t.Fatalf("bundleChainPEM: %v", err)
+	}
+	block, rest := pem.Decode(out)
+	if block == nil || len(rest) != 0 {
+		t.Errorf("expected exactly one PEM block (nil entry skipped), rest=%q", rest)
+	}
+}
+
+func TestMarshalKeyPEM_UnsupportedKey(t *testing.T) {
+	if _, err := marshalKeyPEM(struct{}{}); err == nil {
+		t.Error("expected error for an unsupported key type")
 	}
 }

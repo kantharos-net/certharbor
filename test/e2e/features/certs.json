@@ -1,0 +1,298 @@
+{
+  "area": "certs",
+  "entries": [
+    {
+      "id": "op:GET /api/v1/certificates",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-01"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/certificates/{id}",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-04"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/certificates/{id}/certificate",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-09"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/certificates/{id}/key",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-09"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/certificates/options",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-01"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/certificates/import-candidates",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-07"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/history",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-HIST-01"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/provisioners",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-PROV-01"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/ca",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-09"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/ca/root",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-09"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/ca/intermediate",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-09"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/ca/chain",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-09"
+      ]
+    },
+    {
+      "id": "op:POST /api/v1/certificates",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-01"
+      ]
+    },
+    {
+      "id": "op:POST /api/v1/certificates/import/paths",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-07",
+        "E2E-CERT-14"
+      ]
+    },
+    {
+      "id": "op:POST /api/v1/certificates/import/upload",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-06"
+      ]
+    },
+    {
+      "id": "op:POST /api/v1/certificates/{id}/renew",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-04"
+      ]
+    },
+    {
+      "id": "op:POST /api/v1/certificates/{id}/revoke",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-05"
+      ]
+    },
+    {
+      "id": "feat:certs.issue-from-templates",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-01",
+        "E2E-CERT-02",
+        "E2E-CERT-03"
+      ]
+    },
+    {
+      "id": "feat:certs.issue-ui",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "ui",
+      "tests": [
+        "E2E-CERT-01"
+      ],
+      "note": "template cards only; no UI issuance round trip"
+    },
+    {
+      "id": "feat:certs.renew",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-04"
+      ]
+    },
+    {
+      "id": "feat:certs.revoke",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-05"
+      ]
+    },
+    {
+      "id": "feat:certs.import",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-06",
+        "E2E-CERT-07",
+        "E2E-CERT-08",
+        "E2E-CERT-14"
+      ]
+    },
+    {
+      "id": "feat:certs.downloads",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-09"
+      ]
+    },
+    {
+      "id": "feat:certs.ca-chain-downloads",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-CERT-09"
+      ]
+    },
+    {
+      "id": "feat:certs.history-audit-trail",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-HIST-01",
+        "E2E-HIST-02",
+        "E2E-HIST-03",
+        "E2E-HIST-04",
+        "E2E-HIST-05"
+      ]
+    },
+    {
+      "id": "feat:certs.provisioners",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-PROV-01",
+        "E2E-PROV-02",
+        "E2E-PROV-03"
+      ]
+    },
+    {
+      "id": "feat:certs.stepca-integration",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-HLTH-04",
+        "E2E-PROV-02"
+      ]
+    },
+    {
+      "id": "feat:certs.allowed-domain-suffixes",
+      "kind": "feature",
+      "source": "test/e2e/compose.e2e-config.yml",
+      "tier": "api",
+      "tests": [],
+      "gap": true,
+      "note": "E2E-CERT-12 is planned in docs but has no test"
+    },
+    {
+      "id": "feat:certs.detail-ui",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "ui",
+      "tests": [],
+      "gap": true,
+      "note": "certificate detail page behavior"
+    },
+    {
+      "id": "feat:certs.list-ui",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "ui",
+      "tests": [
+        "E2E-SPA-01"
+      ]
+    },
+    {
+      "id": "feat:certs.expiry-tracking",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [],
+      "gap": true,
+      "note": "status transitions to expiring and expired"
+    }
+  ]
+}

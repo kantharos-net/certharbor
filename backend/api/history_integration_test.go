@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"certharbor/internal/testutil"
 	"certharbor/config"
 	appdb "certharbor/db"
+	"certharbor/internal/testutil"
 	"certharbor/stepca"
 )
 

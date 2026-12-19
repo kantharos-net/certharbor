@@ -147,6 +147,7 @@ test.describe.serial("dashboard, history, provisioners and profile pages", { tag
       await group.getByRole("button", { name: "issue", exact: true }).click();
       await expect(group.getByRole("button", { name: "issue", exact: true })).toHaveAttribute("aria-pressed", "true");
       await expect(page.getByTestId("empty-state")).toBeVisible();
+      await group.getByRole("button", { name: "issue", exact: true }).click();
       await group.getByRole("button", { name: "revoke", exact: true }).click();
       await expect(rows).toHaveCount(1);
       await group.getByRole("button", { name: "Reset" }).click();

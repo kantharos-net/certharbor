@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"certharbor/internal/testutil"
+	"certharbor/internal/testutil/pgtest"
 	"certharbor/models"
 	"certharbor/security"
 )
@@ -16,9 +16,9 @@ import (
 // TestIntegration_Connect confirms that Connect returns a working connection.
 func TestIntegration_Connect(t *testing.T) {
 	t.Setenv("CERTHARBOR_ADMIN_PASSWORD", "IntegrationTest123!")
-	conn, err := Connect(testutil.DSN())
+	conn, err := Connect(pgtest.DSN())
 	if err != nil {
-		if testutil.Required() {
+		if pgtest.Required() {
 			t.Fatalf("DB not reachable: %v", err)
 		}
 		t.Skipf("DB not reachable: %v", err)
@@ -32,7 +32,7 @@ func TestIntegration_Connect(t *testing.T) {
 // TestIntegration_InitSchema_Idempotent calls InitSchema twice and confirms the
 // second call does not error (all IF NOT EXISTS guards).
 func TestIntegration_InitSchema_Idempotent(t *testing.T) {
-	conn := testutil.OpenDB(t, InitSchema)
+	conn := pgtest.OpenDB(t, InitSchema)
 	t.Setenv("CERTHARBOR_ADMIN_PASSWORD", "IntegrationTest123!")
 	if err := InitSchema(conn); err != nil {
 		t.Fatalf("second InitSchema (idempotency): %v", err)
@@ -41,7 +41,7 @@ func TestIntegration_InitSchema_Idempotent(t *testing.T) {
 
 // TestIntegration_UserCRUD exercises CreateUser → GetUserByUsername → GetUserByID.
 func TestIntegration_UserCRUD(t *testing.T) {
-	conn := testutil.OpenDB(t, InitSchema)
+	conn := pgtest.OpenDB(t, InitSchema)
 
 	username := fmt.Sprintf("testuser_%d", time.Now().UnixNano())
 	hash := security.HashPassword("TestPass1!")
@@ -76,7 +76,7 @@ func TestIntegration_UserCRUD(t *testing.T) {
 
 // TestIntegration_AuthLog exercises LogAuth and GetAuthLogs.
 func TestIntegration_AuthLog(t *testing.T) {
-	conn := testutil.OpenDB(t, InitSchema)
+	conn := pgtest.OpenDB(t, InitSchema)
 
 	if err := LogAuth(conn, "alice", "192.0.2.1", true, "login"); err != nil {
 		t.Fatalf("LogAuth success: %v", err)
@@ -95,7 +95,7 @@ func TestIntegration_AuthLog(t *testing.T) {
 
 // TestIntegration_CertCRUD exercises InsertCert, GetCert, UpdateCertStatus.
 func TestIntegration_CertCRUD(t *testing.T) {
-	conn := testutil.OpenDB(t, InitSchema)
+	conn := pgtest.OpenDB(t, InitSchema)
 
 	serial := fmt.Sprintf("SN%d", time.Now().UnixNano())
 	now := time.Now()
@@ -138,7 +138,7 @@ func TestIntegration_CertCRUD(t *testing.T) {
 // TestIntegration_RecoveryCodes exercises ReplaceRecoveryCodes /
 // GetUnusedRecoveryCodes / UseRecoveryCode.
 func TestIntegration_RecoveryCodes(t *testing.T) {
-	conn := testutil.OpenDB(t, InitSchema)
+	conn := pgtest.OpenDB(t, InitSchema)
 
 	username := fmt.Sprintf("rc_user_%d", time.Now().UnixNano())
 	if err := CreateUser(conn, username, security.HashPassword("Pw1!Pw1!"), "viewer"); err != nil {
@@ -183,7 +183,7 @@ func TestIntegration_RecoveryCodes(t *testing.T) {
 
 // TestIntegration_TOTPLastStep exercises GetTOTPLastStep / SetTOTPLastStep.
 func TestIntegration_TOTPLastStep(t *testing.T) {
-	conn := testutil.OpenDB(t, InitSchema)
+	conn := pgtest.OpenDB(t, InitSchema)
 
 	username := fmt.Sprintf("totp_user_%d", time.Now().UnixNano())
 	if err := CreateUser(conn, username, security.HashPassword("Pw1!Pw1!"), "viewer"); err != nil {

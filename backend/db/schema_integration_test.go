@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"certharbor/internal/testutil"
+	"certharbor/internal/testutil/pgtest"
 )
 
 // columnSnapshot lists every public column as "table.column type default null".
@@ -61,7 +61,7 @@ func scalar(t *testing.T, conn *sql.DB, query string, args ...any) string {
 
 func TestIntegration_InitSchema_BuildsFullSchemaOnEmptyDatabase(t *testing.T) {
 	t.Setenv("CERTHARBOR_ADMIN_PASSWORD", "IntegrationTest123!")
-	conn, _ := testutil.ScratchDB(t)
+	conn, _ := pgtest.ScratchDB(t)
 	if got := scalar(t, conn, `SELECT COUNT(*)::text FROM pg_tables WHERE schemaname='public'`); got != "0" {
 		t.Fatalf("scratch database not empty: %s tables", got)
 	}
@@ -87,7 +87,7 @@ func TestIntegration_InitSchema_BuildsFullSchemaOnEmptyDatabase(t *testing.T) {
 
 func TestIntegration_InitSchema_RepeatRunChangesNothing(t *testing.T) {
 	t.Setenv("CERTHARBOR_ADMIN_PASSWORD", "IntegrationTest123!")
-	conn, _ := testutil.ScratchDB(t)
+	conn, _ := pgtest.ScratchDB(t)
 	if err := InitSchema(conn); err != nil {
 		t.Fatalf("first InitSchema: %v", err)
 	}
@@ -110,7 +110,7 @@ func TestIntegration_InitSchema_RepeatRunChangesNothing(t *testing.T) {
 
 func TestIntegration_InitSchema_UpgradesFrozenOldSchema(t *testing.T) {
 	t.Setenv("CERTHARBOR_ADMIN_PASSWORD", "IntegrationTest123!")
-	conn, _ := testutil.ScratchDB(t)
+	conn, _ := pgtest.ScratchDB(t)
 	snapshot, err := os.ReadFile("testdata/schema_v0.sql")
 	if err != nil {
 		t.Fatalf("read snapshot: %v", err)

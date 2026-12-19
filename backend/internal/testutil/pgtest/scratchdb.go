@@ -1,6 +1,6 @@
 //go:build integration
 
-package testutil
+package pgtest
 
 import (
 	"database/sql"

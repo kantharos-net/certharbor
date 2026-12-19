@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"certharbor/config"
-	"certharbor/internal/testutil"
+	"certharbor/internal/testutil/pgtest"
 
 	appdb "certharbor/db"
 )
@@ -28,7 +28,7 @@ func initRenewerSchema(conn *sql.DB) error {
 // V6: a name that has fallen outside ALLOWED_DOMAIN_SUFFIXES must stop renewing
 // itself, and must not take the rest of the run down with it.
 func TestIntegration_RunRenewalSkipsOutOfPolicyCerts(t *testing.T) {
-	conn := testutil.OpenDB(t, initRenewerSchema)
+	conn := pgtest.OpenDB(t, initRenewerSchema)
 	ctx := context.Background()
 
 	// Both are due: expires_at inside the 30-day renewal window.

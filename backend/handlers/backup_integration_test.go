@@ -12,12 +12,13 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"testing"
 
 	"certharbor/config"
 	appdb "certharbor/db"
-	"certharbor/internal/testutil"
+	"certharbor/internal/testutil/pgtest"
 )
 
 // requireTool skips when a PostgreSQL client binary is missing, or fails under
@@ -25,7 +26,7 @@ import (
 func requireTool(t *testing.T, name string) {
 	t.Helper()
 	if _, err := exec.LookPath(name); err != nil {
-		if testutil.Required() {
+		if pgtest.Required() {
 			t.Fatalf("%s not on PATH and CERTHARBOR_INTEGRATION_REQUIRED=1", name)
 		}
 		t.Skipf("%s not on PATH, skipping", name)
@@ -105,7 +106,7 @@ func bundleMember(t *testing.T, bundle, name string) []byte {
 func TestIntegration_BackupRoundTrip(t *testing.T) {
 	requireTool(t, "pg_dump")
 	requireTool(t, "psql")
-	src := testutil.OpenDB(t, appdb.InitSchema)
+	src := pgtest.OpenDB(t, appdb.InitSchema)
 
 	if err := appdb.CreateUser(src, "backup-viewer", "hash-viewer", "viewer"); err != nil {
 		t.Fatalf("seed user: %v", err)
@@ -128,7 +129,7 @@ func TestIntegration_BackupRoundTrip(t *testing.T) {
 	h := &Handler{
 		db: src,
 		cfg: &config.Config{
-			DatabaseURL: testutil.DSN(),
+			DatabaseURL: pgtest.DSN(),
 			BackupDir:   t.TempDir(),
 			CertsDir:    t.TempDir(),
 			UploadDir:   t.TempDir(),
@@ -147,7 +148,10 @@ func TestIntegration_BackupRoundTrip(t *testing.T) {
 		t.Fatal("postgres-certharbor.sql in the bundle does not contain the seeded rows")
 	}
 
-	dst, dstDSN := testutil.ScratchDB(t)
+	dst, dstDSN := pgtest.ScratchDB(t)
+	// A pg_dump newer than the server (the runner ships 17+, the service is 16)
+	// emits SET transaction_timeout, which the older server rejects.
+	sqlDump = regexp.MustCompile(`(?m)^SET transaction_timeout = .*\n`).ReplaceAll(sqlDump, nil)
 	cmd := exec.CommandContext(context.Background(), "psql", "-v", "ON_ERROR_STOP=1", "-q", "-d", dstDSN) //nolint:gosec // G204: DSN from test env
 	cmd.Stdin = bytes.NewReader(sqlDump)
 	if out, err := cmd.CombinedOutput(); err != nil {

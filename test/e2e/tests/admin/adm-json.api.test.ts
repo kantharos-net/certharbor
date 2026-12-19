@@ -56,7 +56,7 @@ const PREFLIGHT_CHECK_NAMES = [
   "Session cookie",
 ];
 
-test("E2E-ADM-01 (JSON): app.version pins the certificates library", async () => {
+test("E2E-ADM-01 (JSON): app.version pins the certificates library", { tag: "@pr" }, async () => {
   const commands = await admin.call(() => listAdminConsoleCommands({}));
   expect(commands.error, "command list request succeeded").toBeUndefined();
   const ids = (commands.data ?? []).map((c: { id: string }) => c.id);
@@ -89,7 +89,7 @@ test("E2E-ADM-01 (JSON): app.version pins the certificates library", async () =>
   ).toBe(true);
 });
 
-test("E2E-ADM-05 (JSON): an unknown command id is rejected with 422 and audited, not run", async () => {
+test("E2E-ADM-05 (JSON): an unknown command id is rejected with 422 and audited, not run", { tag: "@pr" }, async () => {
   const run = await admin.call(() => runAdminConsoleCommand({ body: { commandId: "rm.rf" } }));
   expect(run.response?.status).toBe(422);
 
@@ -106,7 +106,7 @@ test("E2E-ADM-05 (JSON): an unknown command id is rejected with 422 and audited,
   ).toBe(false);
 });
 
-test("E2E-ADM-06 (JSON): the console allowlist is a fixed, small set", async () => {
+test("E2E-ADM-06 (JSON): the console allowlist is a fixed, small set", { tag: "@pr" }, async () => {
   const commands = await admin.call(() => listAdminConsoleCommands({}));
   expect(commands.error).toBeUndefined();
   const items = commands.data ?? [];
@@ -123,7 +123,7 @@ test("E2E-ADM-06 (JSON): the console allowlist is a fixed, small set", async () 
   }
 });
 
-test("E2E-ADM-07 (JSON): the /admin/about preflight check list, ordered", async () => {
+test("E2E-ADM-07 (JSON): the /admin/about preflight check list, ordered", { tag: "@pr" }, async () => {
   const about = await admin.call(() => getAdminAbout());
   expect(about.error).toBeUndefined();
   assertMatchesSpec("get", "/api/v1/admin/about", 200, about.data);
@@ -133,7 +133,7 @@ test("E2E-ADM-07 (JSON): the /admin/about preflight check list, ordered", async 
   );
 });
 
-test("E2E-ADM-08 (JSON): the admin JSON operations require an authenticated admin session", async () => {
+test("E2E-ADM-08 (JSON): the admin JSON operations require an authenticated admin session", { tag: "@pr" }, async () => {
   const anon = newApiClient();
 
   const about = await anon.call(() => getAdminAbout());
@@ -146,7 +146,7 @@ test("E2E-ADM-08 (JSON): the admin JSON operations require an authenticated admi
   expect(commands.response?.status, "no cookie, no access").toBe(401);
 });
 
-test("E2E-HLTH-06 (JSON): /admin/integrity tracks live CA availability and nothing else", async () => {
+test("E2E-HLTH-06 (JSON): /admin/integrity tracks live CA availability and nothing else", { tag: "@pr" }, async () => {
   const up = await admin.call(() => getAdminIntegrity());
   expect(up.error).toBeUndefined();
   const upByName = new Map<string, { status: string; detail: string }>(

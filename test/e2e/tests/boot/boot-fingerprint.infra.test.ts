@@ -21,7 +21,7 @@ import { probeTLS } from "../../helpers/openssl.js";
 // down step-ca-data between them would recompute the fingerprint and defeat
 // E2E-BOOT-05's "wrong but well-formed" precondition. Only certharbor-control's own
 // volumes are reset between cases.
-test.describe.serial("bootstrap: fingerprint scenario", () => {
+test.describe.serial("bootstrap: fingerprint scenario", { tag: "@bootstrap" }, () => {
   test.beforeAll(async () => {
     await composeOrThrow("down", "-v");
     await composeOrThrow("up", "-d", "--wait", "step-ca");

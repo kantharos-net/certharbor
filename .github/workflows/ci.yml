@@ -50,13 +50,9 @@ jobs:
       - name: go build
         run: go build ./...
 
-      - name: go test
-        run: go test -race -coverprofile=coverage.out ./...
-
-      - name: Coverage gate
-        run: THRESHOLD=28 bash ../.github/scripts/coverage-gate.sh
-        env:
-          COVERPROFILE: coverage.out
+      - name: go test and coverage gate
+        working-directory: .
+        run: make coverage-backend
 
       - name: Upload coverage artifact
         uses: actions/upload-artifact@v7.0.2
@@ -76,8 +72,8 @@ jobs:
         working-directory: .
         run: ./.github/scripts/lint-fixtures.sh
 
-  db-integration:
-    name: DB Integration Tests
+  integration:
+    name: Integration Tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -112,7 +108,8 @@ jobs:
           cache-dependency-path: backend/go.sum
 
       - name: Run integration tests
-        run: go test -tags=integration -race -count=1 ./db/...
+        working-directory: .
+        run: make integration
         env:
           INTEGRATION_DB_DSN: postgres://certharbor_test:certharbor_test@localhost:5432/certharbor_test?sslmode=disable
           CERTHARBOR_ADMIN_PASSWORD: IntegrationTest123!
@@ -349,8 +346,16 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Test
-        run: npm run test
+      - name: Test and coverage gate
+        working-directory: .
+        run: make coverage-frontend
+
+      - name: Live-test feature matrix
+        working-directory: test/e2e
+        run: |
+          npm ci
+          npm install --no-save /tmp/ts-client/client.tgz
+          node scripts/check-feature-matrix.mjs
 
       - name: No dead API surface
         run: npm run check:sdk-surface
@@ -546,7 +551,7 @@ jobs:
   ci-gate:
     name: CI gate
     runs-on: ubuntu-latest
-    needs: [build-test-lint, db-integration, client, frontend, origin, contract, client-ruby, contract-negative]
+    needs: [build-test-lint, integration, client, frontend, origin, contract, client-ruby, contract-negative]
     if: always()
     steps:
       - name: All required jobs succeeded
@@ -554,7 +559,7 @@ jobs:
         # finds nothing to check. contract-full is deliberately not a need, since it
         # never runs on pull requests.
         run: |
-          for r in "${{ needs.build-test-lint.result }}" "${{ needs.db-integration.result }}" \
+          for r in "${{ needs.build-test-lint.result }}" "${{ needs.integration.result }}" \
                    "${{ needs.client.result }}" "${{ needs.frontend.result }}" \
                    "${{ needs.origin.result }}" "${{ needs.contract.result }}" \
                    "${{ needs.client-ruby.result }}" "${{ needs.contract-negative.result }}"; do

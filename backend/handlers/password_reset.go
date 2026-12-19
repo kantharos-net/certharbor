@@ -17,8 +17,10 @@ import (
 	"sync"
 	"time"
 
-	appdb "certharbor/db"
+	"certharbor/models"
 	"certharbor/security"
+
+	appdb "certharbor/db"
 )
 
 const (
@@ -76,7 +78,7 @@ func (h *Handler) RequestPasswordReset(r *http.Request, identifier string) {
 	rawToken := security.GenerateToken()
 	tokenHash := passwordResetTokenHash(rawToken)
 	_ = appdb.InvalidatePasswordResetTokens(h.db, user.ID) // invalidate any prior tokens
-	if err := appdb.CreatePasswordResetToken(h.db, user.ID, tokenHash, ip, time.Now().Add(passwordResetTTL)); err != nil {
+	if err := appdb.CreatePasswordResetToken(h.db, user.ID, tokenHash, ip, h.now().Add(passwordResetTTL)); err != nil {
 		_ = appdb.LogAuth(h.db, user.Username, ip, false, "Password reset token creation failed")
 		return
 	}
@@ -90,12 +92,7 @@ func (h *Handler) RequestPasswordReset(r *http.Request, identifier string) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	if err := sendPasswordResetMail(
-		ctx,
-		settings.SMTPHost, settings.SMTPPort, settings.SMTPSecurity,
-		settings.SMTPUsername, settings.SMTPPassword,
-		settings.SMTPFrom, user.Email, link,
-	); err != nil {
+	if err := h.sendResetMail(ctx, settings, user.Email, link); err != nil {
 		slog.Error("password reset email failed", "user", user.Username, "err", err)
 		_ = appdb.LogAuth(h.db, user.Username, ip, false, "Password reset email send failed: "+err.Error())
 		return
@@ -217,16 +214,74 @@ func resetLink(base, rawToken string) (string, error) {
 	return origin + "/reset-password?token=" + url.QueryEscape(rawToken), nil
 }
 
-// sendPasswordResetMail dials the SMTP server using the configured security
-// mode and delivers a password-reset email. TLS >= 1.2 is enforced for all
-// encrypted modes. The connection is always made via DialContext so the
-// 10-second caller timeout is honoured.
+// Mailer sends one plain-text email. It is the seam between the handlers and
+// the SMTP transport so tests can assert on outgoing mail without a server.
+type Mailer interface {
+	Send(ctx context.Context, to []string, subject, body string) error
+}
+
+// SetMailer replaces the SMTP transport. Tests are the only caller.
+func (h *Handler) SetMailer(m Mailer) { h.mailer = m }
+
+// sendResetMail delivers the reset link through the injected Mailer when one
+// is set, otherwise over SMTP using the stored notification settings.
+func (h *Handler) sendResetMail(ctx context.Context, settings *models.NotificationSettings, to, link string) error {
+	if h.mailer != nil {
+		subject, body := passwordResetMessage(link)
+		return h.mailer.Send(ctx, []string{to}, subject, body)
+	}
+	return sendPasswordResetMail(
+		ctx,
+		settings.SMTPHost, settings.SMTPPort, settings.SMTPSecurity,
+		settings.SMTPUsername, settings.SMTPPassword,
+		settings.SMTPFrom, to, link,
+	)
+}
+
+// passwordResetMessage is the subject and body of the reset email.
+func passwordResetMessage(link string) (subject, body string) {
+	subject = "Certharbor, Password Reset"
+	body = fmt.Sprintf(
+		"A password reset was requested for your Certharbor account.\r\n\r\n"+
+			"Open this link within 30 minutes to set a new password:\r\n%s\r\n\r\n"+
+			"If you did not request this, you can safely ignore this email.\r\n",
+		link,
+	)
+	return subject, body
+}
+
+// sendPasswordResetMail delivers a password-reset email through smtpMailer.
 func sendPasswordResetMail(
 	ctx context.Context,
 	host string, port int, securityMode,
 	username, password,
 	from, to, link string,
 ) error {
+	subject, body := passwordResetMessage(link)
+	m := &smtpMailer{host: host, port: port, security: securityMode, username: username, password: password, from: from}
+	return m.Send(ctx, []string{to}, subject, body)
+}
+
+// smtpMailer is the default Mailer. It dials the configured SMTP server using
+// the configured security mode. TLS >= 1.2 is enforced for all encrypted
+// modes, and the connection is always made via DialContext so the caller's
+// timeout is honoured.
+type smtpMailer struct {
+	host     string
+	port     int
+	security string
+	username string
+	password string
+	from     string
+}
+
+// Send delivers one plain-text message to a single recipient.
+func (m *smtpMailer) Send(ctx context.Context, recipients []string, subject, body string) error {
+	if len(recipients) != 1 {
+		return fmt.Errorf("smtp: exactly one recipient is supported, got %d", len(recipients))
+	}
+	host, port, securityMode, username, password := m.host, m.port, m.security, m.username, m.password
+	from, to := m.from, recipients[0]
 	if port <= 0 {
 		port = 587
 	}
@@ -244,13 +299,6 @@ func sendPasswordResetMail(
 	}
 	from, to = fromAddr.Address, toAddr.Address
 
-	subject := "Certharbor, Password Reset"
-	body := fmt.Sprintf(
-		"A password reset was requested for your Certharbor account.\r\n\r\n"+
-			"Open this link within 30 minutes to set a new password:\r\n%s\r\n\r\n"+
-			"If you did not request this, you can safely ignore this email.\r\n",
-		link,
-	)
 	msg := []byte(
 		"From: " + from + "\r\n" +
 			"To: " + to + "\r\n" +

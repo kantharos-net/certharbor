@@ -2,7 +2,7 @@ import { psqlRows } from "../../helpers/compose.js";
 import { apiLogin, apiMutation, csrfToken, logout, newJar } from "../../helpers/session.js";
 import { createUser, disposableName, expect, test } from "../../fixtures/test.js";
 
-test("E2E-AUTH-01: successful local login rotates session content", async ({ admin }) => {
+test("E2E-AUTH-01: successful local login rotates session content", { tag: "@pr" }, async ({ admin }) => {
   const username = disposableName("auth01");
   const password = "Auth01-e2e-Pass1!";
   await createUser(admin, username, password, "viewer");

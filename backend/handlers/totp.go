@@ -61,7 +61,7 @@ func (h *Handler) validateTOTPWithReplayCtx(ctx context.Context, userID int, sec
 	if !totp.Validate(code, secret) {
 		return false
 	}
-	currentStep := time.Now().Unix() / 30
+	currentStep := h.now().Unix() / 30
 	lastStep, err := h.authStore().TOTPLastStep(ctx, userID)
 	if err != nil {
 		// Fail open on DB read error, we already validated the code, and

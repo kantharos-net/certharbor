@@ -1,0 +1,48 @@
+{
+  "area": "delivery",
+  "entries": [
+    {
+      "id": "feat:delivery.reconcile-loop",
+      "kind": "feature",
+      "source": "backend/cmd/certharbor-delivery",
+      "tier": "infra",
+      "tests": [],
+      "gap": true,
+      "note": "worker reconciles inventory against targets"
+    },
+    {
+      "id": "feat:delivery.acm-target",
+      "kind": "feature",
+      "source": "backend/delivery/targets/acm.go",
+      "tier": "infra",
+      "tests": [],
+      "gap": true,
+      "note": "AWS ACM import against a mock"
+    },
+    {
+      "id": "feat:delivery.no-http-listener",
+      "kind": "feature",
+      "source": "backend/cmd/certharbor-delivery",
+      "tier": "infra",
+      "tests": [],
+      "gap": true,
+      "note": "no port bound"
+    },
+    {
+      "id": "feat:delivery.targets-yaml-config",
+      "kind": "feature",
+      "source": "backend/delivery/yaml.go",
+      "tier": "infra",
+      "tests": [],
+      "gap": true
+    },
+    {
+      "id": "feat:delivery.audit-and-metrics",
+      "kind": "feature",
+      "source": "backend/delivery/audit.go",
+      "tier": "infra",
+      "tests": [],
+      "gap": true
+    }
+  ]
+}

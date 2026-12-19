@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"testing"
 
+	"certharbor/internal/testutil"
 	"certharbor/security"
 )
 
@@ -26,7 +27,7 @@ func TestDeleteIPBlock_IPv6LoopbackEncodedPath(t *testing.T) {
 	testUser.Role = "admin"
 	t.Cleanup(func() { testUser.Role = original })
 
-	db := openCertTestDB(t)
+	db := testutil.OpenDB(t, initAllSchemas)
 	srv := newCertTestServer(t, db)
 	client := newClient(t)
 	csrf := login(t, client, srv)

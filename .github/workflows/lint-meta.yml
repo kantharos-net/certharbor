@@ -41,6 +41,16 @@ jobs:
       - name: Run actionlint
         uses: rhysd/actionlint@v1.7.12
 
+  compose-overlay-refs:
+    name: E2E compose overlay references
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Every referenced overlay exists
+        run: .github/scripts/check-compose-overlay-refs.sh
+
   yamllint:
     name: YAML lint
     runs-on: ubuntu-latest

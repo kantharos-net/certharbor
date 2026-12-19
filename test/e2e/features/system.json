@@ -1,0 +1,137 @@
+{
+  "area": "system",
+  "sweeps": [
+    "E2E-RBAC-01",
+    "E2E-RBAC-02",
+    "E2E-CSRF-01",
+    "E2E-CSP-01"
+  ],
+  "entries": [
+    {
+      "id": "op:GET /api/v1/_spike/blob",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [],
+      "exempt": "template spike route kept only to prove the plumbing"
+    },
+    {
+      "id": "op:GET /api/v1/dashboard",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [
+        "E2E-DASH-01"
+      ]
+    },
+    {
+      "id": "op:GET /api/v1/config",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [],
+      "gap": true
+    },
+    {
+      "id": "op:GET /api/v1/status",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [],
+      "gap": true
+    },
+    {
+      "id": "op:POST /api/v1/_spike/upload",
+      "kind": "op",
+      "source": "backend/testdata/roles.golden",
+      "tier": "api",
+      "tests": [],
+      "exempt": "template spike route kept only to prove the plumbing"
+    },
+    {
+      "id": "feat:system.health",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-HLTH-01"
+      ]
+    },
+    {
+      "id": "feat:system.ready-probe",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-HLTH-02",
+        "E2E-HLTH-03",
+        "E2E-HLTH-04",
+        "E2E-HLTH-05"
+      ]
+    },
+    {
+      "id": "feat:system.dashboard-aggregates",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-DASH-01",
+        "E2E-DASH-02",
+        "E2E-DASH-03"
+      ]
+    },
+    {
+      "id": "feat:system.csrf-enforcement",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-CSRF-01"
+      ],
+      "note": "sweep only, listed as a feature so the area is tracked; see sweeps"
+    },
+    {
+      "id": "feat:system.rbac-enforcement",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-RBAC-01"
+      ],
+      "note": "sweep only, see sweeps"
+    },
+    {
+      "id": "feat:system.problem-json-errors",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [
+        "E2E-SPA-03"
+      ]
+    },
+    {
+      "id": "feat:system.config-endpoint",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [],
+      "gap": true
+    },
+    {
+      "id": "feat:system.status-endpoint",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [],
+      "gap": true
+    },
+    {
+      "id": "feat:system.metrics",
+      "kind": "feature",
+      "source": "docs/plans/e2e-tests.md",
+      "tier": "api",
+      "tests": [],
+      "gap": true
+    }
+  ]
+}

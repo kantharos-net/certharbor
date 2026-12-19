@@ -42,5 +42,14 @@ export default defineConfig(({ command }) => ({
     // The client's emitted imports carry no file extension, which Vite resolves
     // and Node's ESM loader does not, so it is transformed rather than externalised.
     server: { deps: { inline: [/@kantharos-net\/certharbor-client/] } },
+    // No thresholds here: the floor lives in .github/coverage-floors.env and is
+    // enforced by .github/scripts/coverage-gate.sh from coverage-summary.json.
+    coverage: {
+      provider: 'v8',
+      reporter: ['text-summary', 'json-summary'],
+      reportsDirectory: './coverage',
+      include: ['src/**'],
+      exclude: ['**/*.test.{ts,tsx}', '**/*.d.ts', 'src/test/**', 'src/main.tsx'],
+    },
   },
 }))

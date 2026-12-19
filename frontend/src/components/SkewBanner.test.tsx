@@ -1,4 +1,5 @@
 import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { installClient } from '../api/client'
 import { RootShell } from '../routes/RootShell'
@@ -45,5 +46,22 @@ describe('contract skew banner', () => {
     await waitFor(() => expect(screen.getByTestId('page')).toBeInTheDocument())
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(screen.queryByTestId('skew-banner')).toBeNull()
+  })
+})
+
+describe('contract skew banner reload', () => {
+  let eject: (() => void) | undefined
+  afterEach(() => {
+    eject?.()
+    vi.unstubAllGlobals()
+  })
+
+  it('reloads the page when Reload is clicked', async () => {
+    eject = await renderShell('built-sha', 'server-sha')
+    const reload = vi.fn()
+    vi.stubGlobal('location', { ...window.location, reload })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Reload' }))
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 })

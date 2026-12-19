@@ -13,7 +13,7 @@ func TestValidRole_AcceptsOnlyTheAllowlist(t *testing.T) {
 		"":        false,
 		"Admin":   false,
 		"root":    false,
-		"admin ":  false,
+		"admin\n": false,
 	}
 	for role, want := range cases {
 		if got := ValidRole(role); got != want {

@@ -77,7 +77,7 @@ func (h *Handler) APILogin(w http.ResponseWriter, r *http.Request, username, pas
 		_ = store.LogAuth(username, ip, false, fmt.Sprintf("Wrong password (%d attempts remaining)", left))
 		_ = s.Save(r, w)
 		if left == 0 {
-			h.notifyAsync("auth-burst:"+ip+":"+time.Now().Format("2006-01-02T15:04"), "auth.failed_burst", "warn",
+			h.notifyAsync("auth-burst:"+ip+":"+h.now().Format("2006-01-02T15:04"), "auth.failed_burst", "warn",
 				"Failed login burst",
 				fmt.Sprintf("IP %s blocked after repeated failed login attempts", ip),
 				map[string]string{"username": username, "ip": ip})
@@ -98,7 +98,7 @@ func (h *Handler) APILogin(w http.ResponseWriter, r *http.Request, username, pas
 
 	if user.TOTPEnabled {
 		s.Values["pending_2fa_user_id"] = user.ID
-		s.Values["pending_2fa_expires"] = time.Now().Add(totpPendingTTL).Unix()
+		s.Values["pending_2fa_expires"] = h.now().Add(totpPendingTTL).Unix()
 		if err := s.Save(r, w); err != nil {
 			return LoginResult{Outcome: LoginInvalid}
 		}

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"certharbor/config"
+	"certharbor/internal/clock"
 	"certharbor/middleware"
 	"certharbor/models"
 	"certharbor/stepca"
@@ -40,6 +41,7 @@ type Handler struct {
 	cfg   *config.Config
 	store *sessions.CookieStore
 	auth  AuthStore
+	clock clock.Clock
 
 	// OIDC fields, non-nil only when cfg.OIDCEnabled is true
 	oidcOAuth2Config *oauth2.Config

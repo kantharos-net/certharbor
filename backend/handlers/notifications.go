@@ -228,7 +228,7 @@ func (h *Handler) sendNotification(ctx context.Context, eventKey, eventType, sev
 		Severity:  severity,
 		Title:     title,
 		Message:   message,
-		Timestamp: time.Now(),
+		Timestamp: h.now(),
 		Source:    "certharbor",
 		Version:   Version,
 		Meta:      meta,
@@ -308,7 +308,7 @@ func (h *Handler) checkExpiringCertificates(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	now := time.Now()
+	now := h.now()
 	limit := now.Add(time.Duration(settings.ExpiryDays) * 24 * time.Hour)
 	for _, c := range certs {
 		if c.ExpiresAt == nil || c.ExpiresAt.Before(now) || c.ExpiresAt.After(limit) {

@@ -76,7 +76,7 @@ func (h *Handler) RequestPasswordReset(r *http.Request, identifier string) {
 	rawToken := security.GenerateToken()
 	tokenHash := passwordResetTokenHash(rawToken)
 	_ = appdb.InvalidatePasswordResetTokens(h.db, user.ID) // invalidate any prior tokens
-	if err := appdb.CreatePasswordResetToken(h.db, user.ID, tokenHash, ip, time.Now().Add(passwordResetTTL)); err != nil {
+	if err := appdb.CreatePasswordResetToken(h.db, user.ID, tokenHash, ip, h.now().Add(passwordResetTTL)); err != nil {
 		_ = appdb.LogAuth(h.db, user.Username, ip, false, "Password reset token creation failed")
 		return
 	}

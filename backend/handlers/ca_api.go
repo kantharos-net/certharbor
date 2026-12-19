@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"os"
 	"time"
-
-	appdb "certharbor/db"
 )
 
 // CAInfo is the data GET /api/v1/ca composes (plans/frontend-backend-split.md
@@ -104,7 +102,7 @@ func readCAFileBytes(path string) ([]byte, error) {
 // "no such certificate" to the caller, the same convention
 // FetchCertificateDetail already uses.
 func (h *Handler) CertificateCertFile(id int) (filename string, data []byte, err error) {
-	c, err := appdb.GetCert(h.db, id)
+	c, err := h.dataStore().GetCert(id)
 	if err != nil {
 		return "", nil, err
 	}
@@ -129,7 +127,7 @@ func (h *Handler) CertificateCertFile(id int) (filename string, data []byte, err
 // caller's responsibility here: this method only reads data, since logging
 // needs the *http.Request the api layer, not this one, has access to.
 func (h *Handler) CertificateKeyFile(id int) (filename string, data []byte, err error) {
-	c, err := appdb.GetCert(h.db, id)
+	c, err := h.dataStore().GetCert(id)
 	if err != nil {
 		return "", nil, err
 	}
@@ -154,7 +152,7 @@ func (h *Handler) CertificateKeyFile(id int) (filename string, data []byte, err 
 // work the audit line does not need. Returns nil, nil when the certificate
 // does not exist.
 func (h *Handler) CertificateSummaryForAudit(id int) (*CertificateSummary, error) {
-	c, err := appdb.GetCert(h.db, id)
+	c, err := h.dataStore().GetCert(id)
 	if err != nil || c == nil {
 		return nil, err
 	}
@@ -174,6 +172,6 @@ func (h *Handler) AuditKeyDownload(r *http.Request, username string, id int, nam
 	if r == nil || username == "" {
 		return
 	}
-	_ = appdb.LogAuth(h.db, username, clientIP(r), true,
+	_ = h.dataStore().LogAuth(username, clientIP(r), true,
 		auditPrefix+fmt.Sprintf("certificate.key_download id=%d name=%s domain=%s", id, name, domain))
 }

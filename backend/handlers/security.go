@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"time"
 
-	appdb "certharbor/db"
 	"certharbor/security"
 )
 
@@ -43,7 +42,7 @@ func outcomeFilter(outcome string) string {
 // replacing GET /admin/security (Section 6). q and outcome follow
 // SecurityLog's existing search/filter semantics exactly.
 func (h *Handler) ListSecurityEvents(q, outcome string, page, pageSize int) ([]SecurityEvent, int, error) {
-	rows, total, err := appdb.GetAuthLogs(h.db, q, outcomeFilter(outcome), page, pageSize)
+	rows, total, err := h.dataStore().GetAuthLogs(q, outcomeFilter(outcome), page, pageSize)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -78,5 +77,5 @@ func (h *Handler) UnblockIP(r *http.Request, username, ip string) {
 	if r == nil || username == "" {
 		return
 	}
-	_ = appdb.LogAuth(h.db, username, clientIP(r), true, auditPrefix+"ip.unblock target="+ip)
+	_ = h.dataStore().LogAuth(username, clientIP(r), true, auditPrefix+"ip.unblock target="+ip)
 }

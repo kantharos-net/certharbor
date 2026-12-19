@@ -21,8 +21,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	appdb "certharbor/db"
 )
 
 // PGDumpTimeout is the longest operation any handler runs. It is exported so
@@ -180,7 +178,7 @@ func (h *Handler) AuditBackupCreate(r *http.Request, username, id string) {
 	if r == nil || username == "" {
 		return
 	}
-	_ = appdb.LogAuth(h.db, username, clientIP(r), true, auditPrefix+"backup.create id="+id)
+	_ = h.dataStore().LogAuth(username, clientIP(r), true, auditPrefix+"backup.create id="+id)
 }
 
 // copyFile copies src to dest, creating dest with 0600 permissions: a

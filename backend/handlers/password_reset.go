@@ -19,8 +19,6 @@ import (
 
 	"certharbor/models"
 	"certharbor/security"
-
-	appdb "certharbor/db"
 )
 
 const (
@@ -55,38 +53,38 @@ var ErrPasswordResetTokenInvalid = errors.New("handlers: password reset token is
 func (h *Handler) RequestPasswordReset(r *http.Request, identifier string) {
 	ip := clientIP(r)
 
-	user, err := appdb.GetUserByLoginOrEmail(h.db, identifier)
+	user, err := h.dataStore().GetUserByLoginOrEmail(identifier)
 	if err != nil || user == nil {
-		_ = appdb.LogAuth(h.db, identifier, ip, false, "Password reset requested for unknown account")
+		_ = h.dataStore().LogAuth(identifier, ip, false, "Password reset requested for unknown account")
 		return
 	}
 	if !user.IsActive {
-		_ = appdb.LogAuth(h.db, user.Username, ip, false, "Password reset requested for inactive account")
+		_ = h.dataStore().LogAuth(user.Username, ip, false, "Password reset requested for inactive account")
 		return
 	}
 	if strings.TrimSpace(user.Email) == "" {
-		_ = appdb.LogAuth(h.db, user.Username, ip, false, "Password reset requested but user has no email address")
+		_ = h.dataStore().LogAuth(user.Username, ip, false, "Password reset requested but user has no email address")
 		return
 	}
 
-	settings, err := appdb.GetNotificationSettings(r.Context(), h.db)
+	settings, err := h.dataStore().GetNotificationSettings(r.Context())
 	if err != nil || !settings.SMTPEnabled || strings.TrimSpace(settings.SMTPHost) == "" || strings.TrimSpace(settings.SMTPFrom) == "" {
-		_ = appdb.LogAuth(h.db, user.Username, ip, false, "Password reset requested but SMTP is not configured")
+		_ = h.dataStore().LogAuth(user.Username, ip, false, "Password reset requested but SMTP is not configured")
 		return
 	}
 
 	rawToken := security.GenerateToken()
 	tokenHash := passwordResetTokenHash(rawToken)
-	_ = appdb.InvalidatePasswordResetTokens(h.db, user.ID) // invalidate any prior tokens
-	if err := appdb.CreatePasswordResetToken(h.db, user.ID, tokenHash, ip, h.now().Add(passwordResetTTL)); err != nil {
-		_ = appdb.LogAuth(h.db, user.Username, ip, false, "Password reset token creation failed")
+	_ = h.dataStore().InvalidatePasswordResetTokens(user.ID) // invalidate any prior tokens
+	if err := h.dataStore().CreatePasswordResetToken(user.ID, tokenHash, ip, h.now().Add(passwordResetTTL)); err != nil {
+		_ = h.dataStore().LogAuth(user.Username, ip, false, "Password reset token creation failed")
 		return
 	}
 
 	link, err := resetLink(h.cfg.PublicBaseURL, rawToken)
 	if err != nil {
 		slog.Error("password reset link could not be built", "user", user.Username, "err", err)
-		_ = appdb.LogAuth(h.db, user.Username, ip, false, "Password reset link not built: "+err.Error())
+		_ = h.dataStore().LogAuth(user.Username, ip, false, "Password reset link not built: "+err.Error())
 		return
 	}
 
@@ -94,10 +92,10 @@ func (h *Handler) RequestPasswordReset(r *http.Request, identifier string) {
 	defer cancel()
 	if err := h.sendResetMail(ctx, settings, user.Email, link); err != nil {
 		slog.Error("password reset email failed", "user", user.Username, "err", err)
-		_ = appdb.LogAuth(h.db, user.Username, ip, false, "Password reset email send failed: "+err.Error())
+		_ = h.dataStore().LogAuth(user.Username, ip, false, "Password reset email send failed: "+err.Error())
 		return
 	}
-	_ = appdb.LogAuth(h.db, user.Username, ip, true, "Password reset email sent")
+	_ = h.dataStore().LogAuth(user.Username, ip, true, "Password reset email sent")
 }
 
 // ValidatePasswordResetToken is the data half of POST
@@ -118,7 +116,7 @@ func (h *Handler) ValidatePasswordResetToken(token string) error {
 // bumps the user's session epoch so every session predating the reset dies
 // (V8), the same sequence ResetPasswordPost performs today.
 func (h *Handler) ConfirmPasswordReset(r *http.Request, token, newPassword string) error {
-	resetToken, err := appdb.GetValidPasswordResetToken(h.db, passwordResetTokenHash(token))
+	resetToken, err := h.dataStore().GetValidPasswordResetToken(passwordResetTokenHash(token))
 	if err != nil || resetToken == nil {
 		return ErrPasswordResetTokenInvalid
 	}
@@ -127,25 +125,25 @@ func (h *Handler) ConfirmPasswordReset(r *http.Request, token, newPassword strin
 		return NewValidationError(msg)
 	}
 
-	user, err := appdb.GetUserByID(h.db, resetToken.UserID)
+	user, err := h.dataStore().GetUserByID(resetToken.UserID)
 	if err != nil || user == nil || !user.IsActive {
 		return NewValidationError("Account is not available. Please contact an administrator.")
 	}
 
-	if err := appdb.UpdateUserPassword(h.db, user.ID, security.HashPassword(newPassword)); err != nil {
+	if err := h.dataStore().UpdateUserPassword(user.ID, security.HashPassword(newPassword)); err != nil {
 		return err
 	}
 
 	// A reset is the recovery path for a compromised account, so every session
 	// predating it dies (V8).
-	if err := appdb.BumpSessionEpoch(h.db, user.ID); err != nil {
+	if err := h.dataStore().BumpSessionEpoch(user.ID); err != nil {
 		slog.Error("bumping session epoch after password reset failed", "user_id", user.ID, "err", err)
 	}
 
 	// Invalidate on use: mark this token used AND invalidate any others for the user.
-	_ = appdb.MarkPasswordResetTokenUsed(h.db, resetToken.ID)
-	_ = appdb.InvalidatePasswordResetTokens(h.db, user.ID)
-	_ = appdb.LogAuth(h.db, user.Username, clientIP(r), true, "Password reset completed")
+	_ = h.dataStore().MarkPasswordResetTokenUsed(resetToken.ID)
+	_ = h.dataStore().InvalidatePasswordResetTokens(user.ID)
+	_ = h.dataStore().LogAuth(user.Username, clientIP(r), true, "Password reset completed")
 
 	return nil
 }
@@ -156,7 +154,7 @@ func (h *Handler) passwordResetTokenOK(token string) bool {
 	if token == "" {
 		return false
 	}
-	t, err := appdb.GetValidPasswordResetToken(h.db, passwordResetTokenHash(token))
+	t, err := h.dataStore().GetValidPasswordResetToken(passwordResetTokenHash(token))
 	return err == nil && t != nil
 }
 

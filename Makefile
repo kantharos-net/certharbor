@@ -252,15 +252,19 @@ e2e-fresh: ## Destroy every e2e volume and bring the stack back up healthy
 	$(COMPOSE) down -v
 	$(COMPOSE) up -d --wait
 
+.PHONY: e2e
+e2e: ## One tier via the harness image on the compose network: make e2e TIER=<smoke|pr|nightly|bootstrap>
+	@test -n "$(TIER)" || { echo "usage: make e2e TIER=<smoke|pr|nightly|bootstrap>"; exit 2; }
+	./$(E2E_DIR)/run-tier.sh $(TIER)
+	@if [ "$(TIER)" = nightly ]; then ./$(E2E_DIR)/run-tier.sh bootstrap; fi
+
 .PHONY: e2e-main
-e2e-main: ## PR-tier suite: api then ui, against the long-lived stack
-	cd $(E2E_DIR) && npx playwright test --project=api
-	cd $(E2E_DIR) && npx playwright test --project=ui
+e2e-main: ## Alias for make e2e TIER=pr
+	$(MAKE) e2e TIER=pr
 
 .PHONY: e2e-quick
-e2e-quick: ## Pre-push subset (Section 2.8), api only, ~2 minutes
-	cd $(E2E_DIR) && npx playwright test --project=api \
-		-g 'E2E-AUTH-01|E2E-AUTH-11|E2E-CSRF-01|E2E-RBAC-01|E2E-RBAC-02|E2E-CERT-01|E2E-CERT-09|E2E-HLTH-02|E2E-ADM-01'
+e2e-quick: ## Alias for make e2e TIER=smoke
+	$(MAKE) e2e TIER=smoke
 
 .PHONY: e2e-bootstrap
 e2e-bootstrap: ## Run one bootstrap scenario: make e2e-bootstrap SCENARIO=fingerprint

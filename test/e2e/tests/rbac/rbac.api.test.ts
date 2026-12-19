@@ -64,7 +64,7 @@ const STATIC_GETS = REQUIRED_ROUTES.filter(
 );
 const MUTATIONS = REQUIRED_ROUTES.filter((route) => route.method !== "GET");
 
-test.describe("E2E-RBAC-01: the route-by-role matrix, driven from backend/testdata/roles.golden", () => {
+test.describe("E2E-RBAC-01: the route-by-role matrix, driven from backend/testdata/roles.golden", { tag: "@pr" }, () => {
   test("E2E-RBAC-01: the golden table yields a non-empty required-route matrix", () => {
     expect(REQUIRED_ROUTES.length, "derived from backend/testdata/roles.golden, not main.go").toBeGreaterThan(0);
     expect(STATIC_GETS.length).toBeGreaterThan(0);
@@ -169,7 +169,7 @@ test.describe("E2E-RBAC-01: the route-by-role matrix, driven from backend/testda
   }
 });
 
-test.describe("E2E-RBAC-01: public and optional-auth routes stay reachable with no session", () => {
+test.describe("E2E-RBAC-01: public and optional-auth routes stay reachable with no session", { tag: "@pr" }, () => {
   const openRoutes = goldenRoutes().filter((route) => route.auth !== "required");
 
   test("the golden table carries at least one public or optional-auth route", () => {
@@ -194,7 +194,7 @@ test.describe("E2E-RBAC-01: public and optional-auth routes stay reachable with 
   }
 });
 
-test("E2E-RBAC-02: unauthenticated access to every required API route answers 401, it does not redirect", async () => {
+test("E2E-RBAC-02: unauthenticated access to every required API route answers 401, it does not redirect", { tag: "@pr" }, async () => {
   const anon = await newJar();
   try {
     for (const route of REQUIRED_ROUTES) {

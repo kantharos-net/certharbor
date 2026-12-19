@@ -15,7 +15,7 @@ async function adminPatchUser(admin: AuthedContext, id: string, body: Record<str
   expect(res.status()).toBe(200);
 }
 
-test("E2E-AUTH-12: logout revokes a cookie captured before it", async ({ admin }) => {
+test("E2E-AUTH-12: logout revokes a cookie captured before it", { tag: "@pr" }, async ({ admin }) => {
   const username = disposableName("auth12");
   const password = "Auth12-e2e-Pass1!";
   await createUser(admin, username, password, "admin");
@@ -37,7 +37,7 @@ test("E2E-AUTH-12: logout revokes a cookie captured before it", async ({ admin }
   }
 });
 
-test("E2E-AUTH-14: deactivation, demotion and deletion take effect on the next API request", async ({ admin }) => {
+test("E2E-AUTH-14: deactivation, demotion and deletion take effect on the next API request", { tag: "@pr" }, async ({ admin }) => {
   test.setTimeout(180_000);
   for (const round of ["deactivate", "demote", "delete"] as const) {
     const username = disposableName(`auth14-${round}`);
@@ -67,7 +67,7 @@ test("E2E-AUTH-14: deactivation, demotion and deletion take effect on the next A
   }
 });
 
-test("E2E-AUTH-15: a password change evicts other sessions but not the acting one", async ({ admin }) => {
+test("E2E-AUTH-15: a password change evicts other sessions but not the acting one", { tag: "@pr" }, async ({ admin }) => {
   test.setTimeout(180_000);
   const password = "Auth15-e2e-Pass1!";
   const changed = "Auth15-e2e-Changed1!";

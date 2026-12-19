@@ -12,7 +12,7 @@ async function signIn(page: import("@playwright/test").Page, username: string, p
   await expect(page.getByTestId("page-dashboard")).toBeVisible();
 }
 
-test("E2E-AUTH-04: the SPA QR image encodes its manual-entry secret", async ({ page }) => {
+test("E2E-AUTH-04: the SPA QR image encodes its manual-entry secret", { tag: "@pr" }, async ({ page }) => {
   const { username, password } = TWOFA_SUBJECT;
   await signIn(page, username, password);
   await page.goto(`${BASE_URL}/profile/2fa`);

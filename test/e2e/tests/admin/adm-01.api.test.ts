@@ -1,7 +1,7 @@
 import { apiMutation } from "../../helpers/session.js";
 import { expect, test } from "../../fixtures/test.js";
 
-test("E2E-ADM-01: app.version pins the certificates library", async ({ admin }) => {
+test("E2E-ADM-01: app.version pins the certificates library", { tag: "@pr" }, async ({ admin }) => {
   const commands = await admin.send(() => admin.ctx.get("/api/v1/admin/console/commands"));
   expect(commands.status()).toBe(200);
   const listed = (await commands.json()) as Array<{ id: string }>;

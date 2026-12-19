@@ -38,7 +38,7 @@ test.beforeAll(async () => {
   certID = issued.data!.id;
 });
 
-test("E2E-CERT-09: a certificate's own cert/key downloads carry the attachment filename and content", async () => {
+test("E2E-CERT-09: a certificate's own cert/key downloads carry the attachment filename and content", { tag: "@pr" }, async () => {
   const cert = await manager.call(() => getCertificateCertificate({ path: { id: certID } }));
   expect(cert.response?.status, "GET .../certificate").toBe(200);
   expect(cert.response?.headers.get("content-type")).toBe("application/x-pem-file");
@@ -52,7 +52,7 @@ test("E2E-CERT-09: a certificate's own cert/key downloads carry the attachment f
   expect(await blobText(key.data)).toContain("PRIVATE KEY");
 });
 
-test("E2E-CERT-09: GET /api/v1/ca is reachable at the viewer floor", async () => {
+test("E2E-CERT-09: GET /api/v1/ca is reachable at the viewer floor", { tag: "@pr" }, async () => {
   const res = await viewer.call(() => getCa({}));
   expect(res.error, "GET /api/v1/ca as viewer").toBeUndefined();
   expect(res.response?.status).toBe(200);
@@ -61,7 +61,7 @@ test("E2E-CERT-09: GET /api/v1/ca is reachable at the viewer floor", async () =>
   expect(res.data?.reachable, "the CA is reachable in this environment").toBe(true);
 });
 
-test("E2E-CERT-09: the three CA chain downloads are admin-only and carry fixed filenames", async () => {
+test("E2E-CERT-09: the three CA chain downloads are admin-only and carry fixed filenames", { tag: "@pr" }, async () => {
   const cases: Array<[() => Promise<unknown>, string]> = [
     [() => admin.call(() => getCaRoot({})), "home-ca-root.crt"],
     [() => admin.call(() => getCaIntermediate({})), "home-ca-intermediate.crt"],
@@ -86,7 +86,7 @@ test("E2E-CERT-09: the three CA chain downloads are admin-only and carry fixed f
   expect(rootAsViewer.response?.status, "viewer may not download the root CA").toBe(403);
 });
 
-test("E2E-CERT-09: full-chain is the intermediate followed by the root, and nothing else", async () => {
+test("E2E-CERT-09: full-chain is the intermediate followed by the root, and nothing else", { tag: "@pr" }, async () => {
   const chainRes = await admin.call(() => getCaChain({}));
   const chain = await blobText(chainRes.data);
 

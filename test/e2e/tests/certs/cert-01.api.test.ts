@@ -56,7 +56,7 @@ test.beforeAll(async () => {
   manager = await authedClient(FIXTURE_USERS.manager);
 });
 
-test.describe.serial("E2E-CERT-01: issuance matrix", () => {
+test.describe.serial("E2E-CERT-01: issuance matrix", { tag: "@pr" }, () => {
   test("E2E-CERT-01: GET /api/v1/certificates/options lists every matrix template", async () => {
     const res = await manager.call(() => getCertificateOptions({}));
     expect(res.error, "options request succeeded").toBeUndefined();
@@ -136,7 +136,7 @@ test.describe.serial("E2E-CERT-01: issuance matrix", () => {
   });
 });
 
-test("E2E-CERT-02: the wildcard template rejects a non-wildcard domain", async () => {
+test("E2E-CERT-02: the wildcard template rejects a non-wildcard domain", { tag: "@pr" }, async () => {
   const before = (await manager.call(() => listCertificates({ query: { pageSize: 1 } }))).data?.total ?? 0;
 
   const res = await manager.call(() =>
@@ -154,7 +154,7 @@ test("E2E-CERT-02: the wildcard template rejects a non-wildcard domain", async (
   expect(after, "no row was created").toBe(before);
 });
 
-test("E2E-CERT-03: an invalid domain is rejected before it reaches the CA", async () => {
+test("E2E-CERT-03: an invalid domain is rejected before it reaches the CA", { tag: "@pr" }, async () => {
   test.setTimeout(180_000);
 
   // Positive control first: an absence assertion over a log is unfalsifiable

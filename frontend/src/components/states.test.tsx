@@ -46,3 +46,10 @@ describe('state primitives', () => {
     expect(screen.getByText('fine')).toBeInTheDocument()
   })
 })
+
+describe('state primitive edges', () => {
+  it('renders no body for an empty state without children', () => {
+    const { container } = render(<EmptyState title="Nothing here" />)
+    expect(container.querySelector('.state-body')).toBeNull()
+  })
+})

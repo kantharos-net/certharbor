@@ -149,6 +149,19 @@ backup: ## Dump the database and named volumes into backups/<timestamp>/
 test: ## Run Go tests with race detector
 	cd $(GO_DIR) && go test -race ./...
 
+# Integration tier: packages share one Postgres, so -p 1 serializes them.
+# CERTHARBOR_INTEGRATION_REQUIRED=1 turns a missing database into a failure
+# instead of a silent skip. Point INTEGRATION_DB_DSN at the database.
+INTEGRATION_FLAGS := -tags=integration -p 1 -count=1 -race
+
+.PHONY: integration
+integration: ## Run integration tests (needs Postgres, see docs/testing.md)
+	cd $(GO_DIR) && CERTHARBOR_INTEGRATION_REQUIRED=1 go test $(INTEGRATION_FLAGS) ./...
+
+.PHONY: integration-shuffle
+integration-shuffle: ## Run integration tests in random order to catch order dependence
+	cd $(GO_DIR) && CERTHARBOR_INTEGRATION_REQUIRED=1 go test $(INTEGRATION_FLAGS) -shuffle=on ./...
+
 .PHONY: build
 build: ## Build the Go binary
 	cd $(GO_DIR) && go build ./...

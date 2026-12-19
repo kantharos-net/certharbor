@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"certharbor/internal/testutil"
 	"certharbor/security"
 )
 
@@ -21,7 +22,7 @@ func tokenHashStr(raw string) string {
 
 // TestIntegration_PasswordReset_Schema confirms the schema is idempotent.
 func TestIntegration_PasswordReset_Schema(t *testing.T) {
-	conn := openTestDB(t)
+	conn := testutil.OpenDB(t, InitSchema)
 	if err := InitPasswordResetSchema(conn); err != nil {
 		t.Fatalf("first InitPasswordResetSchema: %v", err)
 	}
@@ -32,7 +33,7 @@ func TestIntegration_PasswordReset_Schema(t *testing.T) {
 
 // TestIntegration_GetUserByLoginOrEmail covers username and email lookup.
 func TestIntegration_GetUserByLoginOrEmail(t *testing.T) {
-	conn := openTestDB(t)
+	conn := testutil.OpenDB(t, InitSchema)
 
 	username := fmt.Sprintf("reset_user_%d", time.Now().UnixNano())
 	email := fmt.Sprintf("%s@example.com", username)
@@ -98,7 +99,7 @@ func TestIntegration_GetUserByLoginOrEmail(t *testing.T) {
 
 // TestIntegration_PasswordReset_TokenLifecycle covers create → validate → use → invalidate.
 func TestIntegration_PasswordReset_TokenLifecycle(t *testing.T) {
-	conn := openTestDB(t)
+	conn := testutil.OpenDB(t, InitSchema)
 	if err := InitPasswordResetSchema(conn); err != nil {
 		t.Fatalf("InitPasswordResetSchema: %v", err)
 	}
@@ -151,7 +152,7 @@ func TestIntegration_PasswordReset_TokenLifecycle(t *testing.T) {
 
 // TestIntegration_PasswordReset_Expired confirms expired tokens are not returned.
 func TestIntegration_PasswordReset_Expired(t *testing.T) {
-	conn := openTestDB(t)
+	conn := testutil.OpenDB(t, InitSchema)
 	if err := InitPasswordResetSchema(conn); err != nil {
 		t.Fatalf("InitPasswordResetSchema: %v", err)
 	}
@@ -179,7 +180,7 @@ func TestIntegration_PasswordReset_Expired(t *testing.T) {
 // TestIntegration_PasswordReset_InvalidateAll confirms InvalidatePasswordResetTokens
 // marks all unused tokens for a user used.
 func TestIntegration_PasswordReset_InvalidateAll(t *testing.T) {
-	conn := openTestDB(t)
+	conn := testutil.OpenDB(t, InitSchema)
 	if err := InitPasswordResetSchema(conn); err != nil {
 		t.Fatalf("InitPasswordResetSchema: %v", err)
 	}

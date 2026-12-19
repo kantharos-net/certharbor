@@ -6,6 +6,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"certharbor/internal/testutil"
 )
 
 // assertTiedTimestampPagination is the reusable form of 5.6's exit
@@ -53,7 +55,7 @@ func assertTiedTimestampPagination(t *testing.T, total int, pageSize int, page f
 // return ties in any order per query, so the same LIMIT/OFFSET window can
 // repeat or skip rows across two calls with no other change.
 func TestGetHistory_TiedTimestampPaginationHasNoRepeatOrOmission(t *testing.T) {
-	d := openTestDB(t)
+	d := testutil.OpenDB(t, InitSchema)
 	tied := time.Now().UTC().Truncate(time.Second)
 	const total = 60
 	for i := 0; i < total; i++ {
@@ -83,7 +85,7 @@ func TestGetHistory_TiedTimestampPaginationHasNoRepeatOrOmission(t *testing.T) {
 // GetAuthLogs starting in Phase 5 step 2; this is the db-layer proof the
 // total-order fix also covers it, ahead of that operation existing).
 func TestGetAuthLogs_TiedTimestampPaginationHasNoRepeatOrOmission(t *testing.T) {
-	d := openTestDB(t)
+	d := testutil.OpenDB(t, InitSchema)
 	tied := time.Now().UTC().Truncate(time.Second)
 	const total = 60
 	for i := 0; i < total; i++ {
@@ -114,7 +116,7 @@ func TestGetAuthLogs_TiedTimestampPaginationHasNoRepeatOrOmission(t *testing.T) 
 // this shared convention): 60 rows sharing one created_at, paged at 10,
 // must produce 60 distinct ids across 6 pages with no repeat or omission.
 func TestListACMELogsPaged_TiedTimestampPaginationHasNoRepeatOrOmission(t *testing.T) {
-	d := openTestDB(t)
+	d := testutil.OpenDB(t, InitSchema)
 	if err := InitACMESchema(d); err != nil {
 		t.Fatalf("InitACMESchema: %v", err)
 	}

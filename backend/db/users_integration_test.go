@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"certharbor/internal/testutil"
 	"certharbor/security"
 )
 
@@ -16,7 +17,7 @@ import (
 // and must be reported, or the IdP silently promotes an account whose bcrypt
 // hash still works.
 func TestIntegration_UpsertOIDCUserCannotTakeOverLocalRow(t *testing.T) {
-	conn := openTestDB(t)
+	conn := testutil.OpenDB(t, InitSchema)
 
 	username := fmt.Sprintf("local_victim_%d", time.Now().UnixNano())
 	hash := security.HashPassword("TestPass1!")
@@ -51,7 +52,7 @@ func TestIntegration_UpsertOIDCUserCannotTakeOverLocalRow(t *testing.T) {
 // TestIntegration_UpsertOIDCUserOwnsItsOwnRows confirms the auth_source guard
 // does not break the normal OIDC path: create, then re-login with a new role.
 func TestIntegration_UpsertOIDCUserOwnsItsOwnRows(t *testing.T) {
-	conn := openTestDB(t)
+	conn := testutil.OpenDB(t, InitSchema)
 
 	username := fmt.Sprintf("oidc_user_%d", time.Now().UnixNano())
 	created, err := UpsertOIDCUser(conn, username, "OIDC User", "viewer", true)
@@ -86,7 +87,7 @@ func TestIntegration_UpsertOIDCUserOwnsItsOwnRows(t *testing.T) {
 // TestIntegration_SessionEpochBumps covers every write that must revoke live
 // sessions.
 func TestIntegration_SessionEpochBumps(t *testing.T) {
-	conn := openTestDB(t)
+	conn := testutil.OpenDB(t, InitSchema)
 
 	newUser := func(t *testing.T, prefix string) int {
 		t.Helper()
@@ -175,7 +176,7 @@ func TestIntegration_SessionEpochBumps(t *testing.T) {
 // below the handler: a role outside the allowlist scores zero in roleLevel, so
 // the row it produces logs in and then fails every role check.
 func TestIntegration_InvalidRoleRejectedAtDataLayer(t *testing.T) {
-	conn := openTestDB(t)
+	conn := testutil.OpenDB(t, InitSchema)
 	hash := security.HashPassword("TestPass1!")
 
 	t.Run("CreateUser", func(t *testing.T) {
@@ -239,7 +240,7 @@ func TestIntegration_InvalidRoleRejectedAtDataLayer(t *testing.T) {
 // mapGroupsToRole only returns known roles, but it falls back to the
 // operator-supplied OIDC_DEFAULT_ROLE, which reaches this function unchecked.
 func TestIntegration_UpsertOIDCUserRejectsInvalidRole(t *testing.T) {
-	conn := openTestDB(t)
+	conn := testutil.OpenDB(t, InitSchema)
 
 	for _, role := range []string{"garbage", "Admin", ""} {
 		username := fmt.Sprintf("oidc_badrole_%d", time.Now().UnixNano())

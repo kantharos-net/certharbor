@@ -7,7 +7,8 @@
 #   test/e2e/run-tier.sh <smoke|pr|nightly|bootstrap>
 #
 # Env: E2E_USE_PREBUILT_IMAGE=1 composes the CI image override in and skips the
-# harness build (CI has already loaded certharbor-harness:e2e).
+# harness build (CI has already loaded certharbor-harness:e2e). E2E_IMAGE_OVERRIDE
+# swaps that override for another, e.g. test/e2e/compose.e2e-published.yml.
 set -euo pipefail
 
 tier="${1:-}"
@@ -32,7 +33,7 @@ fi
 
 compose=(docker compose -f docker-compose.yml)
 if [[ "${E2E_USE_PREBUILT_IMAGE:-}" == "1" ]]; then
-  compose+=(-f test/e2e/compose.e2e-image.yml)
+  compose+=(-f "${E2E_IMAGE_OVERRIDE:-test/e2e/compose.e2e-image.yml}")
 else
   docker build -t certharbor-harness:e2e -f test/e2e/Dockerfile .
 fi
@@ -45,6 +46,9 @@ fi
 
 project_name="${COMPOSE_PROJECT_NAME:-$(basename "$repo_root")}"
 projects=(api ui)
+# The smoke budget is Playwright wall time per run, enforced rather than hoped for.
+extra_args=()
+if [[ "$tier" == "smoke" ]]; then extra_args+=(--global-timeout=180000); fi
 status=0
 for project in "${projects[@]}"; do
   artifacts="/repo/test/e2e/artifacts/$tier/$project"
@@ -61,10 +65,10 @@ for project in "${projects[@]}"; do
     -e BACKEND_URL=https://certharbor-control:8443 \
     -e E2E_REPO_ROOT=/repo \
     -e "E2E_ARTIFACT_DIR=$artifacts" \
-    -e "E2E_COMPOSE_OVERRIDES=${E2E_USE_PREBUILT_IMAGE:+test/e2e/compose.e2e-image.yml}" \
+    -e "E2E_COMPOSE_OVERRIDES=${E2E_USE_PREBUILT_IMAGE:+${E2E_IMAGE_OVERRIDE:-test/e2e/compose.e2e-image.yml}}" \
     -e "COMPOSE_PROJECT_NAME=$project_name" \
     -e CI=true \
     certharbor-harness:e2e \
-    npx playwright test --project="$project" --grep "$grep_re" --pass-with-no-tests || status=$?
+    npx playwright test --project="$project" --grep "$grep_re" --pass-with-no-tests "${extra_args[@]}" || status=$?
 done
 exit "$status"

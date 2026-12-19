@@ -337,6 +337,10 @@ e2e-main: ## Alias for make e2e TIER=pr
 e2e-quick: ## Alias for make e2e TIER=smoke
 	$(MAKE) e2e TIER=smoke
 
+.PHONY: smoke
+smoke: ## Smoke tier: @smoke Playwright tests, api then ui, 3 minute budget (E2E_USE_PREBUILT_IMAGE=1 skips the harness build)
+	$(MAKE) e2e TIER=smoke
+
 .PHONY: e2e-bootstrap
 e2e-bootstrap: ## Run one bootstrap scenario: make e2e-bootstrap SCENARIO=fingerprint
 	@test -n "$(SCENARIO)" || { echo "usage: make e2e-bootstrap SCENARIO=<selfsigned|provided|ca-down|fingerprint|fatals>"; exit 2; }

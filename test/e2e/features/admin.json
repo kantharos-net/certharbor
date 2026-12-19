@@ -81,7 +81,8 @@
       "source": "backend/testdata/roles.golden",
       "tier": "api",
       "tests": [
-        "E2E-BAK-01"
+        "E2E-BAK-01",
+        "E2E-SMOKE-03"
       ]
     },
     {
@@ -123,7 +124,8 @@
       "source": "docs/plans/e2e-tests.md",
       "tier": "api",
       "tests": [
-        "E2E-BAK-01"
+        "E2E-BAK-01",
+        "E2E-SMOKE-03"
       ]
     },
     {

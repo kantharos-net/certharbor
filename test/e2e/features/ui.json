@@ -8,7 +8,8 @@
       "tier": "ui",
       "tests": [
         "E2E-SPA-01",
-        "E2E-AUTH-11"
+        "E2E-AUTH-11",
+        "E2E-SMOKE-06"
       ]
     },
     {
@@ -41,8 +42,9 @@
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true,
+      "tests": [
+        "E2E-SMOKE-06"
+      ],
       "note": "E2E-SPA-01 reaches the dashboard through /, not this path"
     },
     {
@@ -51,7 +53,8 @@
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
       "tests": [
-        "E2E-SPA-01"
+        "E2E-SPA-01",
+        "E2E-SMOKE-06"
       ]
     },
     {
@@ -84,16 +87,18 @@
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-SMOKE-06"
+      ]
     },
     {
       "id": "route:/history",
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-SMOKE-06"
+      ]
     },
     {
       "id": "route:/acme",
@@ -224,8 +229,9 @@
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-SMOKE-06"
+      ]
     },
     {
       "id": "route:/admin/notifications",

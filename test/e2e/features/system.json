@@ -54,7 +54,8 @@
       "source": "docs/plans/e2e-tests.md",
       "tier": "api",
       "tests": [
-        "E2E-HLTH-01"
+        "E2E-HLTH-01",
+        "E2E-SMOKE-01"
       ]
     },
     {
@@ -86,7 +87,8 @@
       "source": "docs/plans/e2e-tests.md",
       "tier": "api",
       "tests": [
-        "E2E-CSRF-01"
+        "E2E-CSRF-01",
+        "E2E-SMOKE-04"
       ],
       "note": "sweep only, listed as a feature so the area is tracked; see sweeps"
     },
@@ -132,6 +134,15 @@
       "tier": "api",
       "tests": [],
       "gap": true
+    },
+    {
+      "id": "feat:system.security-headers",
+      "kind": "feature",
+      "source": "docs/testing.md",
+      "tier": "api",
+      "tests": [
+        "E2E-SMOKE-05"
+      ]
     }
   ]
 }

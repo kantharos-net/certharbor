@@ -115,7 +115,8 @@
       "source": "backend/testdata/roles.golden",
       "tier": "api",
       "tests": [
-        "E2E-CERT-01"
+        "E2E-CERT-01",
+        "E2E-SMOKE-02"
       ]
     },
     {
@@ -152,7 +153,8 @@
       "source": "backend/testdata/roles.golden",
       "tier": "api",
       "tests": [
-        "E2E-CERT-05"
+        "E2E-CERT-05",
+        "E2E-SMOKE-02"
       ]
     },
     {

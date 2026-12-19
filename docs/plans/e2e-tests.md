@@ -1626,7 +1626,7 @@ Preconditions for the whole section: logged in as admin.
 
 *Assertions:*
 - `Result.Success=true`, `Result.ExitCode=0`.
-- The **second** line of the output matches `^smallstep/certificates v0\.30\.2$` exactly (`appVersionNativeFn`, `handlers/admin_console.go:168-182`). This is the only runtime-observable check that the pinned library version in the built image is the intended one, which is Risk R3, and it changes the moment a dependency bump lands.
+- The **second** line of the output matches `^smallstep/certificates v0\.31\.0$` exactly (`appVersionNativeFn`, `handlers/admin_console.go:168-182`). This is the only runtime-observable check that the pinned library version in the built image is the intended one, which is Risk R3, and it changes the moment a dependency bump lands.
 - Do **not** assert on the first line. The Dockerfile passes no `-X` ldflags, so `Version`, `BuildDate` and `GitCommit` are their compile-time defaults and asserting them tests a constant. For the same reason, `!= "unknown"` on the library version is too weak: it passes against any resolved version at all, including a downgrade.
 - `/admin/security` gains a row containing `console.run id=app.version` with a non-empty `duration=` field. That row is the black-box shadow of Risk R6's allowlist invariant: a native command special-cased outside the common wrapper would still produce output but would emit no such row.
 

@@ -45,7 +45,7 @@ func (h *Handler) Readiness(w http.ResponseWriter, r *http.Request) {
 	caStatus := h.checkCAReachability(ctx)
 
 	body := map[string]string{}
-	certsReady := h.leafReadiness(body, time.Now())
+	certsReady := h.leafReadiness(body, h.now())
 
 	w.Header().Set("Content-Type", "application/json")
 	if dbStatus == "ok" && caStatus == "ok" && certsReady {
@@ -383,7 +383,7 @@ func (h *Handler) checkCAChain(checks *[]HealthCheck) {
 		return
 	}
 
-	now := time.Now()
+	now := h.now()
 	if !root.IsCA {
 		*checks = append(*checks, HealthCheck{Name: "Root CA integrity", Status: "err", Detail: "root certificate is not marked as CA", Critical: true})
 	} else if now.Before(root.NotBefore) || now.After(root.NotAfter) {

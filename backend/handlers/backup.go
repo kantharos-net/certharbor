@@ -204,7 +204,7 @@ func copyFile(src, dest string) error {
 }
 
 func (h *Handler) buildBackupBundle(ctx context.Context) (string, string, error) {
-	ts := time.Now().UTC().Format("20060102T150405Z")
+	ts := h.now().UTC().Format("20060102T150405Z")
 	tmp, err := os.MkdirTemp("", "certharbor-backup-*")
 	if err != nil {
 		return "", "", err
@@ -212,7 +212,7 @@ func (h *Handler) buildBackupBundle(ctx context.Context) (string, string, error)
 
 	manifest := backupManifest{
 		Format:     "certharbor-backup-v1",
-		CreatedAt:  time.Now().UTC().Format(time.RFC3339),
+		CreatedAt:  h.now().UTC().Format(time.RFC3339),
 		Version:    Version,
 		BuildDate:  BuildDate,
 		GitCommit:  GitCommit,

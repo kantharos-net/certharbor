@@ -3,7 +3,6 @@ package handlers
 import (
 	"net/http"
 	"strconv"
-	"time"
 
 	"certharbor/middleware"
 	"certharbor/models"
@@ -32,7 +31,7 @@ func (h *Handler) pending2FAUserID(r *http.Request) int {
 			exp, _ = strconv.ParseInt(expStr, 10, 64)
 		}
 	}
-	if exp > 0 && time.Now().Unix() > exp {
+	if exp > 0 && h.now().Unix() > exp {
 		return 0
 	}
 	return rawID
@@ -53,8 +52,8 @@ func (h *Handler) completeLogin(w http.ResponseWriter, r *http.Request, user *mo
 	s.Values["username"] = user.Username
 	s.Values["role"] = user.Role
 	s.Values["session_epoch"] = user.SessionEpoch
-	s.Values["session_created_at"] = time.Now().Unix()
-	s.Values["last_activity"] = time.Now().Unix()
+	s.Values["session_created_at"] = h.now().Unix()
+	s.Values["last_activity"] = h.now().Unix()
 	// One value, both halves of the pair, in one response (5.4). Wiping
 	// s.Values above and minting a fresh token here is what closes post-auth
 	// session fixation, because with a cookie store the cookie is the session.

@@ -59,7 +59,7 @@ func (h *Handler) ListTemporaryUsers() ([]TempUserSummary, error) {
 	if err != nil {
 		return nil, err
 	}
-	now := time.Now()
+	now := h.now()
 	out := make([]TempUserSummary, 0, len(rows))
 	for _, u := range rows {
 		out = append(out, TempUserSummary{
@@ -83,7 +83,7 @@ func (h *Handler) CreateTemporaryUser(r *http.Request, actorUsername, role, note
 	if !appdb.ValidRole(role) {
 		role = "viewer"
 	}
-	if !expiresAt.After(time.Now().Add(1 * time.Minute)) {
+	if !expiresAt.After(h.now().Add(1 * time.Minute)) {
 		return nil, NewValidationError("expiry must be in the future (at least one minute from now)")
 	}
 
@@ -99,7 +99,7 @@ func (h *Handler) CreateTemporaryUser(r *http.Request, actorUsername, role, note
 	return &TempUserCredential{
 		TempUserSummary: TempUserSummary{
 			ID: id, Username: username, Role: role, Note: note,
-			CreatedAt: time.Now(), ExpiresAt: &expiresAt, Status: "active",
+			CreatedAt: h.now(), ExpiresAt: &expiresAt, Status: "active",
 		},
 		Passphrase: password,
 	}, nil

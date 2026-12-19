@@ -48,6 +48,17 @@ linters:
               desc: "api/ must not name a database row type; DTOs live in apitypes and handlers own the rows (Section 2)"
             - pkg: certharbor/db
               desc: "api/ must not reach the database directly; go through handlers (Section 2)"
+        # The fakes in internal/testutil stub out the database, the CA and the
+        # mailer; linking one into the server binary would ship a no-op
+        # implementation of a security-relevant seam.
+        testutil:
+          files:
+            - "$all"
+            - "!$test"
+            - "!**/internal/testutil/**"
+          deny:
+            - pkg: certharbor/internal/testutil
+              desc: "internal/testutil is for tests only; production code must not import it"
     gomodguard_v2:
       blocked:
         - module: github.com/rs/cors
@@ -72,6 +83,11 @@ linters:
       # node_modules installed locally for frontend linters, not Go source
       - node_modules/
     rules:
+      # internal/store/db.go is one-line forwarders to certharbor/db whose
+      # methods are documented once, on the interfaces in store.go.
+      - linters: [revive]
+        path: internal/(store/db\.go|testutil/)
+        text: "exported"
       # Deprecated-symbol warnings on existing code are suppressed
       - linters: [staticcheck]
         text: "SA1019:"

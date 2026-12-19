@@ -30,7 +30,7 @@ type IssueRequest struct {
 
 // IssueCertificate mints a certificate for req.Domain, replicating what
 // `step ca certificate <domain>` did: local key generation + CSR + direct
-// api.SignRequest construction (v0.30.2 has no bring-your-own-key primitive
+// api.SignRequest construction (v0.31.0 has no bring-your-own-key primitive
 // at the ca.CreateSignRequest level, R4, doc.go), single-SAN issuance
 // (subject == the one SAN, matching the CLI's default), and leaf+chain PEM
 // bundling in the cert file so parseCertDates/getCertKeyType (which read

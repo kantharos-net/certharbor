@@ -24,7 +24,7 @@ services:
 
   # ─── Step-CA ───────────────────────────────────────────────────────────────
   step-ca:
-    image: "${STEP_CA_IMAGE:-smallstep/step-ca:0.30.2}"
+    image: "${STEP_CA_IMAGE:-smallstep/step-ca:0.31.0}"
     container_name: step-ca
     restart: unless-stopped
     ports:
@@ -125,7 +125,7 @@ services:
       OIDC_DEFAULT_ROLE:  "${OIDC_DEFAULT_ROLE:-}"
       OIDC_SYNC_ROLE:     "${OIDC_SYNC_ROLE:-true}"
       LOCAL_LOGIN_ENABLED: "${LOCAL_LOGIN_ENABLED:-true}"
-      STEP_CA_IMAGE:    "${STEP_CA_IMAGE:-smallstep/step-ca:0.30.2}"
+      STEP_CA_IMAGE:    "${STEP_CA_IMAGE:-smallstep/step-ca:0.31.0}"
       HOST_IP:          "${HOST_IP:-127.0.0.1}"
       PORT:             "8443"
       CERTHARBOR_ADMIN_PASSWORD: "${CERTHARBOR_ADMIN_PASSWORD:-}"

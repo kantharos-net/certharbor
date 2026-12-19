@@ -12,7 +12,7 @@ import (
 // its SHA256 fingerprint, replicating `step ca root`'s trust-on-first-use
 // check with zero hand-rolling.
 //
-// Client.Root/RootWithContext (verified against v0.30.2 source, ca/client.go)
+// Client.Root/RootWithContext (verified against v0.31.0 source, ca/client.go)
 // always issues its GET /root/{sha256sum} over its own insecure pre-trust
 // client, newInsecureClient(), TLS InsecureSkipVerify, regardless of how
 // the *ca.Client wrapping it was constructed, and verifies the returned

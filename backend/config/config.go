@@ -112,7 +112,7 @@ func Load() *Config {
 		RootCert:      getEnv("ROOT_CERT", "/home/step/certs/root_ca.crt"),
 		Provisioner:   getEnv("PROVISIONER", "admin"),
 		PasswordFile:  getEnv("PASSWORD_FILE", "/opt/certharbor/data/provisioner_password"),
-		StepCAImage:   getEnv("STEP_CA_IMAGE", "smallstep/step-ca:0.30.2"),
+		StepCAImage:   getEnv("STEP_CA_IMAGE", "smallstep/step-ca:0.31.0"),
 		SecretKey:     getEnvOrFile("SECRET_KEY", "SECRET_KEY_FILE", "change-me-in-production-32chars!"),
 		SessionSecure: getEnvBool("SESSION_SECURE", true),
 		TrustProxy:    getEnvBool("TRUST_PROXY", false),

@@ -13,7 +13,7 @@ import (
 
 // Revoke revokes the certificate at certPath/keyPath, authenticating via the
 // leaf cert/key itself (mTLS), the same auth mode `step ca revoke --cert
-// --key` used (no provisioner/OTT). Per R7 (verified against v0.30.2
+// --key` used (no provisioner/OTT). Per R7 (verified against v0.31.0
 // source): the server's mTLS revoke path requires req.Serial to exactly
 // match the presented peer certificate's serial (else 403), and
 // req.Passive == true (non-passive revocation returns NotImplemented), a

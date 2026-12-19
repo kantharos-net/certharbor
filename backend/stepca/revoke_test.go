@@ -21,7 +21,7 @@ import (
 // this to fail silently").
 //
 // The fake CA's /revoke handler enforces the same two server-side rules R7
-// found in the v0.30.2 source: req.Serial must match the mTLS peer
+// found in the v0.31.0 source: req.Serial must match the mTLS peer
 // certificate's serial, and req.Passive must be true, a wrong
 // Client.Revoke implementation (e.g. a zero-value RevokeRequest, or the
 // wrong transport) is rejected here exactly as it would be by a real CA.

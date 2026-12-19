@@ -14,7 +14,7 @@ test("E2E-ADM-01: app.version pins the certificates library", async ({ admin }) 
   const result = (await res.json()) as { success: boolean; exitCode: number; output: string };
   expect(result.success).toBe(true);
   expect(result.exitCode).toBe(0);
-  expect(result.output.split("\n")[1]).toBe("smallstep/certificates v0.30.2");
+  expect(result.output.split("\n")[1]).toBe("smallstep/certificates v0.31.0");
 
   const security = await admin.send(() => admin.ctx.get("/api/v1/security/events?pageSize=200"));
   expect(security.status()).toBe(200);

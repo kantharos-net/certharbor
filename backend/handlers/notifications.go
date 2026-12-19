@@ -14,8 +14,6 @@ import (
 	"time"
 
 	"certharbor/models"
-
-	appdb "certharbor/db"
 )
 
 type notificationPayload struct {
@@ -127,7 +125,7 @@ func applyNotificationPatch(current *models.NotificationSettings, patch *Notific
 // NotificationSettings implements GET /api/v1/admin/notifications
 // (Section 6, replacing GET /admin/notifications).
 func (h *Handler) NotificationSettings(ctx context.Context) (*NotificationSettingsRow, error) {
-	s, err := appdb.GetNotificationSettings(ctx, h.db)
+	s, err := h.dataStore().GetNotificationSettings(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +140,7 @@ func (h *Handler) NotificationSettings(ctx context.Context) (*NotificationSettin
 // to be enabled needs a parseable URL, SMTP claiming to be enabled needs a
 // host and a From address.
 func (h *Handler) UpdateNotificationSettings(ctx context.Context, patch *NotificationSettingsPatch) (*NotificationSettingsRow, error) {
-	current, err := appdb.GetNotificationSettings(ctx, h.db)
+	current, err := h.dataStore().GetNotificationSettings(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +155,7 @@ func (h *Handler) UpdateNotificationSettings(ctx context.Context, patch *Notific
 		return nil, NewValidationError("SMTP requires a host and a From address")
 	}
 
-	if err := appdb.SaveNotificationSettings(ctx, h.db, merged); err != nil {
+	if err := h.dataStore().SaveNotificationSettings(ctx, merged); err != nil {
 		return nil, err
 	}
 	return toNotificationSettingsRow(merged), nil
@@ -173,7 +171,7 @@ var ErrWebhookNotConfigured = errors.New("the webhook is not enabled or has no U
 // adapted to return an error the api layer maps to a problem document
 // instead of a flash message.
 func (h *Handler) SendTestNotification(ctx context.Context, remoteAddr string) error {
-	settings, err := appdb.GetNotificationSettings(ctx, h.db)
+	settings, err := h.dataStore().GetNotificationSettings(ctx)
 	if err != nil {
 		return err
 	}
@@ -192,11 +190,11 @@ func (h *Handler) AuditNotificationsSave(r *http.Request, username string) {
 	if r == nil || username == "" {
 		return
 	}
-	_ = appdb.LogAuth(h.db, username, clientIP(r), true, auditPrefix+"notifications.save (api)")
+	_ = h.dataStore().LogAuth(username, clientIP(r), true, auditPrefix+"notifications.save (api)")
 }
 
 func (h *Handler) notifyAsync(eventKey, eventType, severity, title, message string, meta map[string]string) {
-	if h.db == nil {
+	if !h.hasStore() {
 		return
 	}
 	safeGo("notify:"+eventType, func() {
@@ -209,7 +207,7 @@ func (h *Handler) notifyAsync(eventKey, eventType, severity, title, message stri
 }
 
 func (h *Handler) sendNotification(ctx context.Context, eventKey, eventType, severity, title, message string, meta map[string]string) error {
-	settings, err := appdb.GetNotificationSettings(ctx, h.db)
+	settings, err := h.dataStore().GetNotificationSettings(ctx)
 	if err != nil {
 		return err
 	}
@@ -219,7 +217,7 @@ func (h *Handler) sendNotification(ctx context.Context, eventKey, eventType, sev
 	if !notificationAllowed(settings, eventType) {
 		return nil
 	}
-	if eventKey != "" && appdb.NotificationEventExists(ctx, h.db, eventKey) {
+	if eventKey != "" && h.dataStore().NotificationEventExists(ctx, eventKey) {
 		return nil
 	}
 
@@ -257,7 +255,7 @@ func (h *Handler) sendNotification(ctx context.Context, eventKey, eventType, sev
 	if err != nil {
 		logEntry.Success = false
 		logEntry.Error = err.Error()
-		_ = appdb.AddNotificationLog(ctx, h.db, logEntry)
+		_ = h.dataStore().AddNotificationLog(ctx, logEntry)
 		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -265,11 +263,11 @@ func (h *Handler) sendNotification(ctx context.Context, eventKey, eventType, sev
 		err = fmt.Errorf("webhook returned HTTP %d", resp.StatusCode)
 		logEntry.Success = false
 		logEntry.Error = err.Error()
-		_ = appdb.AddNotificationLog(ctx, h.db, logEntry)
+		_ = h.dataStore().AddNotificationLog(ctx, logEntry)
 		return err
 	}
 	logEntry.Success = true
-	_ = appdb.AddNotificationLog(ctx, h.db, logEntry)
+	_ = h.dataStore().AddNotificationLog(ctx, logEntry)
 	return nil
 }
 
@@ -300,11 +298,11 @@ func (h *Handler) StartNotificationWorker() {
 }
 
 func (h *Handler) checkExpiringCertificates(ctx context.Context) {
-	settings, err := appdb.GetNotificationSettings(ctx, h.db)
+	settings, err := h.dataStore().GetNotificationSettings(ctx)
 	if err != nil || !settings.NotifyExpiry || settings.ExpiryDays <= 0 {
 		return
 	}
-	certs, err := appdb.GetCerts(h.db, "active")
+	certs, err := h.dataStore().GetCerts("active")
 	if err != nil {
 		return
 	}

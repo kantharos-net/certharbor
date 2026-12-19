@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -149,4 +150,45 @@ func TestRevoke_RejectsSubsequentUse(t *testing.T) {
 	if _, err := renewClient.ca.RenewWithContext(t.Context(), transport); err == nil {
 		t.Error("expected renewal of a revoked certificate to fail, got nil error")
 	}
+}
+
+func TestRevoke_Errors(t *testing.T) {
+	f := newCAFixture(t)
+	c, err := New(f.start(t, f.baseMux()))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	dir := t.TempDir()
+
+	t.Run("missing cert and key files", func(t *testing.T) {
+		err := c.Revoke(t.Context(), filepath.Join(dir, "no.crt"), filepath.Join(dir, "no.key"))
+		if err == nil || !strings.Contains(err.Error(), "loading cert/key pair") {
+			t.Fatalf("error = %v, want cert/key load failure", err)
+		}
+	})
+
+	t.Run("CA without revoke endpoint rejects the request", func(t *testing.T) {
+		cfg := newTestCA(t)
+		client, err := New(cfg)
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		certPEM, keyPEM, err := client.IssueCertificate(t.Context(), IssueRequest{
+			Domain: "example.com", Duration: time.Hour, KeyType: "EC:P-256",
+			Provisioner: cfg.Provisioner, PasswordFile: cfg.PasswordFile,
+		})
+		if err != nil {
+			t.Fatalf("IssueCertificate: %v", err)
+		}
+		certPath, keyPath := filepath.Join(dir, "ok.crt"), filepath.Join(dir, "ok.key")
+		if err := os.WriteFile(certPath, certPEM, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(keyPath, keyPEM, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := client.Revoke(t.Context(), certPath, keyPath); err == nil || !strings.Contains(err.Error(), "revoke request") {
+			t.Fatalf("error = %v, want revoke request failure (fixture has no /revoke)", err)
+		}
+	})
 }

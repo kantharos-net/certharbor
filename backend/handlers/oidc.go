@@ -99,7 +99,7 @@ func (h *Handler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 	// --- state check ---
 	savedState, _ := s.Values["oidc_state"].(string)
 	if savedState == "" || r.URL.Query().Get("state") != savedState {
-		_ = appdb.LogAuth(h.db, "", ip, false, "OIDC callback: state mismatch")
+		_ = h.dataStore().LogAuth("", ip, false, "OIDC callback: state mismatch")
 		oidcLoginError(w, r, "auth_failed")
 		return
 	}
@@ -117,7 +117,7 @@ func (h *Handler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 		// Log the detail server-side only; the audit record gets a fixed string
 		// so that raw tokens or error payloads from the IdP are never persisted.
 		log.Printf("[oidc] token exchange failed ip=%q: %v", ip, err) //nolint:gosec // G706: ip already stored in auth_log; error value is from the IdP library
-		_ = appdb.LogAuth(h.db, "", ip, false, "OIDC token exchange failed")
+		_ = h.dataStore().LogAuth("", ip, false, "OIDC token exchange failed")
 		oidcLoginError(w, r, "auth_failed")
 		return
 	}
@@ -125,7 +125,7 @@ func (h *Handler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 	// --- verify ID token ---
 	rawIDToken, ok := token.Extra("id_token").(string)
 	if !ok {
-		_ = appdb.LogAuth(h.db, "", ip, false, "OIDC: no id_token in response")
+		_ = h.dataStore().LogAuth("", ip, false, "OIDC: no id_token in response")
 		oidcLoginError(w, r, "auth_failed")
 		return
 	}
@@ -133,14 +133,14 @@ func (h *Handler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		// Raw JWT content may appear in verification errors, keep it server-side.
 		log.Printf("[oidc] id_token verification failed ip=%q: %v", ip, err) //nolint:gosec // G706: ip already stored in auth_log
-		_ = appdb.LogAuth(h.db, "", ip, false, "OIDC id_token verification failed")
+		_ = h.dataStore().LogAuth("", ip, false, "OIDC id_token verification failed")
 		oidcLoginError(w, r, "auth_failed")
 		return
 	}
 
 	// --- check nonce ---
 	if idToken.Nonce != savedNonce {
-		_ = appdb.LogAuth(h.db, "", ip, false, "OIDC nonce mismatch")
+		_ = h.dataStore().LogAuth("", ip, false, "OIDC nonce mismatch")
 		oidcLoginError(w, r, "auth_failed")
 		return
 	}
@@ -150,7 +150,7 @@ func (h *Handler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 	if err := idToken.Claims(&claims); err != nil {
 		// Claim values from the IdP may contain PII, log server-side only.
 		log.Printf("[oidc] claims parse failed ip=%q: %v", ip, err) //nolint:gosec // G706: ip already stored in auth_log
-		_ = appdb.LogAuth(h.db, "", ip, false, "OIDC claims parse failed")
+		_ = h.dataStore().LogAuth("", ip, false, "OIDC claims parse failed")
 		oidcLoginError(w, r, "auth_failed")
 		return
 	}
@@ -190,15 +190,15 @@ func (h *Handler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 		role = h.cfg.OIDCDefaultRole
 	}
 	if role == "" {
-		_ = appdb.LogAuth(h.db, username, ip, false, "OIDC: no matching group, access denied")
+		_ = h.dataStore().LogAuth(username, ip, false, "OIDC: no matching group, access denied")
 		oidcLoginError(w, r, "denied")
 		return
 	}
 
 	// --- upsert user ---
-	user, err := appdb.UpsertOIDCUser(h.db, username, displayName, role, h.cfg.OIDCSyncRole)
+	user, err := h.dataStore().UpsertOIDCUser(username, displayName, role, h.cfg.OIDCSyncRole)
 	if errors.Is(err, appdb.ErrOIDCLocalUser) {
-		_ = appdb.LogAuth(h.db, username, ip, false, "OIDC: username collides with a local account")
+		_ = h.dataStore().LogAuth(username, ip, false, "OIDC: username collides with a local account")
 		oidcLoginError(w, r, "denied")
 		return
 	}
@@ -207,13 +207,13 @@ func (h *Handler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			log.Printf("[oidc] upsert failed username=%q: %v", username, err) //nolint:gosec // G706: username from IdP token already written to DB on this path
 		}
-		_ = appdb.LogAuth(h.db, username, ip, false, "OIDC upsert failed")
+		_ = h.dataStore().LogAuth(username, ip, false, "OIDC upsert failed")
 		oidcLoginError(w, r, "auth_failed")
 		return
 	}
 
 	if !user.IsActive {
-		_ = appdb.LogAuth(h.db, username, ip, false, "OIDC: account inactive")
+		_ = h.dataStore().LogAuth(username, ip, false, "OIDC: account inactive")
 		oidcLoginError(w, r, "disabled")
 		return
 	}

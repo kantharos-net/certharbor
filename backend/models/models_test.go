@@ -121,3 +121,14 @@ func TestAuthLog(t *testing.T) {
 		t.Errorf("IP: got %q", al.IP)
 	}
 }
+
+// TestDeliveryRun_RunSucceeded pins the exact "success" match: any other
+// result string, including empty and differently cased, is not a success.
+func TestDeliveryRun_RunSucceeded(t *testing.T) {
+	cases := map[string]bool{"success": true, "": false, "failure": false, "Success": false}
+	for result, want := range cases {
+		if got := (&DeliveryRun{Result: result}).RunSucceeded(); got != want {
+			t.Errorf("Result %q: RunSucceeded = %v, want %v", result, got, want)
+		}
+	}
+}

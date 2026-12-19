@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"net/mail"
 
-	appdb "certharbor/db"
 	"certharbor/models"
 	"certharbor/security"
 )
@@ -47,7 +46,7 @@ func toProfileRow(u *models.User) *ProfileRow {
 // path or body parameter: every profile operation acts on the session's own
 // account (5.5).
 func (h *Handler) GetProfile(id int) (*ProfileRow, error) {
-	u, err := appdb.GetUserByID(h.db, id)
+	u, err := h.dataStore().GetUserByID(id)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +93,7 @@ func applyProfilePatch(current *models.User, patch *ProfilePatch) (displayName, 
 // (mail.ParseAddress), surfaced as a ValidationError rather than the
 // template's flash message (R23).
 func (h *Handler) UpdateProfile(id int, patch *ProfilePatch) (*ProfileRow, error) {
-	u, err := appdb.GetUserByID(h.db, id)
+	u, err := h.dataStore().GetUserByID(id)
 	if err != nil {
 		return nil, err
 	}
@@ -107,10 +106,10 @@ func (h *Handler) UpdateProfile(id int, patch *ProfilePatch) (*ProfileRow, error
 		return nil, err
 	}
 
-	if err := appdb.UpdateUserInfo(h.db, id, displayName, email); err != nil {
+	if err := h.dataStore().UpdateUserInfo(id, displayName, email); err != nil {
 		return nil, err
 	}
-	fresh, err := appdb.GetUserByID(h.db, id)
+	fresh, err := h.dataStore().GetUserByID(id)
 	if err != nil {
 		return nil, err
 	}
@@ -137,11 +136,11 @@ func (h *Handler) UpdateProfilePreferences(id int, patch *ProfilePreferencesPatc
 		return nil, NewValidationError("theme must be one of: dark, light, blue, auto")
 	}
 	if patch.Theme != nil {
-		if err := appdb.UpdateUserTheme(h.db, id, *patch.Theme); err != nil {
+		if err := h.dataStore().UpdateUserTheme(id, *patch.Theme); err != nil {
 			return nil, err
 		}
 	}
-	u, err := appdb.GetUserByID(h.db, id)
+	u, err := h.dataStore().GetUserByID(id)
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +173,7 @@ func validateChangePassword(current *models.User, currentPassword, newPassword s
 // every *other* session for this user (V8), and the caller must not be
 // logged out of the request it is standing on.
 func (h *Handler) ChangePassword(id int, currentPassword, newPassword string) (newEpoch int, err error) {
-	u, err := appdb.GetUserByID(h.db, id)
+	u, err := h.dataStore().GetUserByID(id)
 	if err != nil {
 		return 0, err
 	}
@@ -184,14 +183,14 @@ func (h *Handler) ChangePassword(id int, currentPassword, newPassword string) (n
 	if err := validateChangePassword(u, currentPassword, newPassword); err != nil {
 		return 0, err
 	}
-	if err := appdb.UpdateUserPassword(h.db, id, security.HashPassword(newPassword)); err != nil {
+	if err := h.dataStore().UpdateUserPassword(id, security.HashPassword(newPassword)); err != nil {
 		return 0, err
 	}
-	if err := appdb.BumpSessionEpoch(h.db, id); err != nil {
+	if err := h.dataStore().BumpSessionEpoch(id); err != nil {
 		slog.Error("bumping session epoch after profile password change failed", "user_id", id, "err", err)
 		return 0, err
 	}
-	fresh, err := appdb.GetUserByID(h.db, id)
+	fresh, err := h.dataStore().GetUserByID(id)
 	if err != nil {
 		return 0, err
 	}

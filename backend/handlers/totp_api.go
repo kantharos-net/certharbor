@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strings"
 
-	appdb "certharbor/db"
 	"certharbor/security"
 
 	"github.com/pquerna/otp/totp"
@@ -23,7 +22,7 @@ type MfaStatus struct {
 
 // GetMfaStatus implements the data half of GET /api/v1/profile/mfa.
 func (h *Handler) GetMfaStatus(userID int) (*MfaStatus, error) {
-	u, err := appdb.GetUserByID(h.db, userID)
+	u, err := h.dataStore().GetUserByID(userID)
 	if err != nil {
 		return nil, err
 	}
@@ -42,7 +41,7 @@ func (h *Handler) GetMfaStatus(userID int) (*MfaStatus, error) {
 // once: the old template page showed the same value inline next to the QR
 // (templates/profile_2fa.html:104) for an authenticator that cannot scan.
 func (h *Handler) StartMfaEnrollment(userID int) (string, error) {
-	u, err := appdb.GetUserByID(h.db, userID)
+	u, err := h.dataStore().GetUserByID(userID)
 	if err != nil {
 		return "", err
 	}
@@ -56,7 +55,7 @@ func (h *Handler) StartMfaEnrollment(userID int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := appdb.UpdateUserTOTPPending(h.db, u.ID, key.Secret()); err != nil {
+	if err := h.dataStore().UpdateUserTOTPPending(u.ID, key.Secret()); err != nil {
 		return "", err
 	}
 	return key.Secret(), nil
@@ -101,7 +100,7 @@ func buildTOTPQRPNG(accountName, secret string) ([]byte, error) {
 // nil when there is no pending enrollment to render a QR for, letting the
 // api layer turn that into a 404 the same way the template handler did.
 func (h *Handler) MfaEnrollmentQR(userID int) ([]byte, error) {
-	u, err := appdb.GetUserByID(h.db, userID)
+	u, err := h.dataStore().GetUserByID(userID)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +121,7 @@ func (h *Handler) MfaEnrollmentQR(userID int) ([]byte, error) {
 // exist (ReplaceRecoveryCodes), matching the old template's single render of
 // data["RecoveryCodes"] on a successful confirm.
 func (h *Handler) ConfirmMfaEnrollment(r *http.Request, userID int, code string) ([]string, error) {
-	u, err := appdb.GetUserByID(h.db, userID)
+	u, err := h.dataStore().GetUserByID(userID)
 	if err != nil {
 		return nil, err
 	}
@@ -133,13 +132,13 @@ func (h *Handler) ConfirmMfaEnrollment(r *http.Request, userID int, code string)
 		return nil, NewValidationError("invalid TOTP code")
 	}
 	recoveryCodes, hashes := generateRecoveryCodes(8)
-	if err := appdb.EnableUserTOTP(h.db, u.ID, u.TOTPPendingSecret); err != nil {
+	if err := h.dataStore().EnableUserTOTP(u.ID, u.TOTPPendingSecret); err != nil {
 		return nil, err
 	}
-	if err := appdb.ReplaceRecoveryCodes(h.db, u.ID, hashes); err != nil {
+	if err := h.dataStore().ReplaceRecoveryCodes(u.ID, hashes); err != nil {
 		return nil, err
 	}
-	_ = appdb.LogAuth(h.db, u.Username, clientIP(r), true, "2FA enabled")
+	_ = h.dataStore().LogAuth(u.Username, clientIP(r), true, "2FA enabled")
 	return recoveryCodes, nil
 }
 
@@ -151,7 +150,7 @@ func (h *Handler) ConfirmMfaEnrollment(r *http.Request, userID int, code string)
 // the second factor is a privileged action an already-stolen session
 // cookie alone must not be able to perform.
 func (h *Handler) DisableMfa(ctx context.Context, r *http.Request, userID int, password, code string) error {
-	u, err := appdb.GetUserByID(h.db, userID)
+	u, err := h.dataStore().GetUserByID(userID)
 	if err != nil {
 		return err
 	}
@@ -164,9 +163,9 @@ func (h *Handler) DisableMfa(ctx context.Context, r *http.Request, userID int, p
 	if !h.validateTOTPWithReplayCtx(ctx, u.ID, u.TOTPSecret, strings.TrimSpace(code)) {
 		return NewValidationError("invalid TOTP code")
 	}
-	if err := appdb.DisableUserTOTP(h.db, u.ID); err != nil {
+	if err := h.dataStore().DisableUserTOTP(u.ID); err != nil {
 		return err
 	}
-	_ = appdb.LogAuth(h.db, u.Username, clientIP(r), true, "2FA disabled")
+	_ = h.dataStore().LogAuth(u.Username, clientIP(r), true, "2FA disabled")
 	return nil
 }

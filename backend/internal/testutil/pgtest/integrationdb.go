@@ -2,7 +2,7 @@
 
 // Package testutil holds helpers shared by the integration tier. It must not
 // import certharbor/db: package db's own integration tests import this one.
-package testutil
+package pgtest
 
 import (
 	"database/sql"

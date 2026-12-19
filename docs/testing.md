@@ -41,6 +41,37 @@ Allowed: reading repo files, regenerating the OpenAPI spec, running a fixture ng
 
 Declaration: shell scripts under `.github/scripts/` and Make check targets, no per-test tag. Naming: Make targets end in `-check` or `-lint`.
 
+The contract tier holds every check that guards the OpenAPI spec (`backend/openapi/openapi.json`) and the clients and SPA generated from it. None of it needs Docker, a database or a running backend.
+
+Run it with `make contract` (fast set, used on every PR) or `make contract-full` (adds the Ruby and Java clients and the negative proof). `make contract CONTRACT_BASE=<rev>` picks the revision the breaking-change gate compares against, default `origin/main`. Each gate is also its own `contract-*` target, and the umbrella stops at the first failing gate with a non-zero exit. The breaking-change gate needs `oasdiff` on PATH (CI pins `go install github.com/oasdiff/oasdiff@v1.11.7`, see issue #119).
+
+| Gate | Make target | What it protects | CI job |
+| --- | --- | --- | --- |
+| Spec regeneration, `git diff --exit-code` | `contract-spec` | The committed openapi.json equals what the Go handlers generate. | `contract`, `client` |
+| `TestSpecGenerationIsDeterministic`, `TestSpecMatchesCommittedFile`, `TestSpecIsEnvironmentIndependent` | `contract-go` | Spec generation is deterministic and independent of the environment. | `contract`, `build-test-lint` |
+| `TestRoleMatrix` | `contract-go` | Every operation declares a role and the declaration matches enforcement. | `contract`, `build-test-lint` |
+| `TestNoSecretShapedPropertiesInSpec` | `contract-go` | No credential-shaped property can appear in a response schema. | `contract`, `build-test-lint` |
+| `contract-gate.sh` against the base revision | `contract-breaking` | A breaking spec change needs a row in `docs/contract-changes.md`. | `contract`, `client` |
+| TS client generate and build, then `check:sdk-surface` | `contract-ts` | The TS client builds from the spec and the SPA imports or allowlists every operation. | `contract`, `client`, `frontend` |
+| Ruby client generate, build, smoke | `contract-ruby` | The Ruby client builds from the spec. Path-filtered job, a skip counts as a pass in `ci-gate`. | `contract-full`, `client-ruby` |
+| Java client build and smoke | `contract-java` | The Java client builds from the spec. Path-filtered in its own workflow `client-java.yml`, so it is not a `ci-gate` need (issue #117). | `contract-full`, `client-java.yml` |
+| Contract negative proof | `contract-negative` | The client provenance gate rejects a client without the commit sha (`docs/contract-proof.md`). Path-filtered, a skip counts as a pass. | `contract-full`, `contract-negative` |
+
+The Go spec tests have no build tag, so they also run in the unit tier on every `go test ./...`. Their primary tier is contract, and `make contract-go` re-runs them by name so the tier is complete on its own.
+
+In CI the `contract` job runs `make contract` on every push and PR. `contract-full` runs `make contract-full` on pushes to main, tags and manual dispatch. `ci-gate` needs `contract`, `client-ruby` and `contract-negative`, treating `skipped` as a pass.
+
+#### Live response validation
+
+`test/e2e/helpers/contract.ts` exports `assertMatchesSpec(method, path, status, body)`, an Ajv (2020-12) check of a live response body against the schema openapi.json declares for it. It is wired into three api tests as proof: the dashboard (`E2E-DASH-01`), the certificate list (`E2E-CERT-01`) and the admin about check list (`E2E-ADM-07`). The live run needs the compose stack and is verified by CI only.
+
+#### Contract gaps
+
+- Validate every e2e API response, errors and request bodies included, not just three tests: issue #116.
+- Java client is not part of the required CI gate: issue #117.
+- Ruby and Java clients are never exercised against the real stack: issue #118.
+- `oasdiff` has no local bootstrap step: issue #119.
+
 ### smoke
 
 Allowed: an already running stack, read-only requests, container status. Forbidden: mutating shared data, anything over a few minutes. Declaration: Playwright tests tagged `@smoke` plus the `preview` and `backend-port-check-running` Make targets. A smoke run is the first thing CI does after bringing the stack up so failures there stop the live tiers early.
@@ -60,6 +91,20 @@ Allowed: Docker and compose control from the harness, restarting services, readi
 ### live-bootstrap
 
 Allowed: a fresh compose project and fresh volumes per scenario, using a `test/e2e/compose.e2e-*.yml` overlay. Declaration: a scenario name accepted by `test/e2e/scenario.sh`, run through `make e2e-bootstrap SCENARIO=<name>`. Scenarios: selfsigned, provided, ca-down, fingerprint, fatals. The matching Playwright files are `test/e2e/tests/boot/boot-*.infra.test.ts` and are driven by the scenario script, not by the generic `infra` run.
+
+### Live-test feature matrix
+
+`test/e2e/features/<area>.json` maps every application feature to the live tests that cover it. `make e2e-matrix-check` (run `make client` first) fails when the matrix and the suite disagree. The same check runs in the `frontend` CI job.
+
+Entries have three kinds of id. `op:<METHOD> <path>` is one row of `backend/testdata/roles.golden`, and the checker requires every row to appear. `route:<path>` is one path in `frontend/src/routes/routeList.ts`, plus `route:*` for the NotFound catch-all, and the checker requires every one to appear. `feat:<area>.<slug>` is a hand-curated feature (delivery service, notifications, OIDC, overlays and so on); the checker cannot prove these are complete, so review them in the PR that changes them.
+
+Each entry has `tier` (`api`, `ui` or `infra`), `tests` (the `E2E-<AREA>-<NN>` ids carried in Playwright test titles, resolved with `npx playwright test --list --reporter=json`, so no stack is needed) and optionally `gap`, `note` and `exempt`. An `op` needs a test in the `api` project and a `route` needs one in the `ui` project. The `sweeps` array (rbac and csrf) lists tests that touch every route; they never count as coverage.
+
+A feature with no live test must say so with `gap: true`. The checker fails when a gap entry has a test (remove the flag, so gaps only shrink), when an entry without a test is not marked, when an id in a test title is absent from the matrix, and when a matrix id has no test. `exempt` is allowed only for `/api/v1/_spike/` operations.
+
+`make e2e-matrix-check MATRIX_ARGS=--strict` fails on any remaining gap and is the signoff gate. `node test/e2e/scripts/check-feature-matrix.mjs --report` prints the gap list grouped by area.
+
+When you add a live test, put its id in the title, add it to the entries it covers and delete `gap: true` from them.
 
 ## Tags
 
@@ -94,11 +139,17 @@ Names are fixed because sibling cards reference them: `test-unit` (keep `test` a
 
 ## Coverage metric
 
-Backend: statement-weighted total from `go tool cover -func` over the unit profile, which is produced by `go test -race -covermode=atomic -coverprofile=coverage.out ./...` with no build tags, after removing profile lines whose path matches a regex in the checked-in exclusion file `backend/coverage-exclude.txt`. Single command: `make coverage`. The gate looks at the total only; per-package numbers are printed for information and never gated.
+Backend: statement-weighted total from `go tool cover -func` over the unit profile, which is produced by `go test -race -covermode=atomic -coverprofile=coverage.out ./...` with no build tags, after removing profile lines whose path matches a regex in the checked-in exclusion file `.github/coverage-exclude.txt`, with floors defined in `.github/coverage-floors.env`. Single backend command: `make coverage-backend` (`make coverage` runs backend and frontend). The gate looks at the total only; per-package numbers are printed for information and never gated.
 
-Exclusions are limited to entry-point wiring and generated code: `backend/main.go`, `backend/cmd/*/main.go`, `backend/cmd/openapi/`. `backend/openapi/` and `backend/apitypes/` are excluded only if the executing card verifies they contain no hand-written logic; otherwise they count. Every added exclusion needs a one-line reason in the exclusion file and review approval.
+Exclusions are limited to entry-point wiring and generated code: `backend/main.go`, `backend/cmd/*/main.go`, `backend/cmd/openapi/`. `backend/openapi/` and `backend/apitypes/` contain hand-written logic and are tested, not excluded. Every added exclusion needs a one-line reason in the exclusion file and review approval.
 
 Frontend: Vitest with the v8 provider, statements metric, include `frontend/src/**`, exclude `**/*.test.*`, `**/*.d.ts`, `src/main.tsx`. `frontend/vite/**` and `frontend/scripts/**` are build tooling: their tests stay in the unit tier but do not count toward the 85%. Command: `make frontend-test` with coverage enabled.
+
+### The db package
+
+`backend/db` is excluded from the unit metric (`^certharbor/db/` in `.github/coverage-exclude.txt`) and measured in the integration tier with its own 85% gate. Almost every function in it is a SQL statement wrapped in a few lines of Go, so a unit test would either assert the SQL text against a mock, which proves nothing about behavior, or need a seam that changes every exported signature. Options considered: sqlmock style tests (rejected: they pin query strings, not outcomes, and break on harmless rewrites), a store interface seam (rejected here: interfaces belong to the testutil card and the handlers already consume them), moving pure logic out of the package (rejected: the pure logic is three small helpers, not worth a new package). The decision is to unit test the pure logic in place (`ValidRole`, `resolveAdminPassword`, `nullableTime`, in `backend/db/logic_test.go`) and cover the SQL against real Postgres.
+
+The integration number comes from `make coverage-db-integration`, which runs `go test -tags=integration -p 1 -coverpkg=./db ./db` against the Postgres in `INTEGRATION_DB_DSN` and then `coverage-gate.sh db-integration`. The floor is `DB_INTEGRATION_FLOOR=85` in `.github/coverage-floors.env`; the ceiling rule does not apply because the floor starts at 85. The CI `db-integration` job runs it after `make integration`.
 
 ## Ratchet and floors
 

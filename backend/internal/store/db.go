@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	appdb "certharbor/db"
@@ -17,6 +18,17 @@ var _ Store = DB{}
 // NewDB wraps d. A nil d is allowed (NewForSpec builds such a Handler); calls
 // then fail exactly as the bare db functions would.
 func NewDB(d *sql.DB) DB { return DB{db: d} }
+
+// ---- health ----
+
+// Ping checks the database connection. A nil handle reports an error rather
+// than panicking, matching the handlers' "database unavailable" treatment.
+func (s DB) Ping(ctx context.Context) error {
+	if s.db == nil {
+		return errors.New("database not configured")
+	}
+	return s.db.PingContext(ctx)
+}
 
 // ---- users ----
 

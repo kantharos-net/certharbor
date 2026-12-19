@@ -8,10 +8,11 @@ import (
 	"certharbor/acme"
 	"certharbor/config"
 	"certharbor/internal/testutil"
+	"certharbor/internal/testutil/storefake"
 	"certharbor/models"
 )
 
-func renewalHandler(st *testutil.FakeStore, iss *testutil.FakeIssuer) *Handler {
+func renewalHandler(st *storefake.FakeStore, iss *testutil.FakeIssuer) *Handler {
 	h := newMinimalHandler(&config.Config{ACMEDirectoryURL: "https://acme.test/dir"})
 	h.SetStore(st)
 	h.SetIssuer(iss)
@@ -23,7 +24,7 @@ func renewalHandler(st *testutil.FakeStore, iss *testutil.FakeIssuer) *Handler {
 func TestRunRenewal_SuccessRecordsPathsThroughFakes(t *testing.T) {
 	issued := time.Now()
 	expires := issued.Add(90 * 24 * time.Hour)
-	st := &testutil.FakeStore{
+	st := &storefake.FakeStore{
 		ACMECertsDue: []*models.ACMECertificate{{ID: 7, Domain: "app.example.com", Email: "ops@example.com", Provider: "http01"}},
 		ACMESettings: &models.ACMESettings{CFToken: "tok"},
 	}
@@ -46,7 +47,7 @@ func TestRunRenewal_SuccessRecordsPathsThroughFakes(t *testing.T) {
 }
 
 func TestRunRenewal_IssuerFailureMarksCertErrored(t *testing.T) {
-	st := &testutil.FakeStore{
+	st := &storefake.FakeStore{
 		ACMECertsDue: []*models.ACMECertificate{{ID: 3, Domain: "app.example.com"}},
 	}
 	iss := &testutil.FakeIssuer{Err: errors.New("rate limited")}
@@ -63,7 +64,7 @@ func TestRunRenewal_IssuerFailureMarksCertErrored(t *testing.T) {
 }
 
 func TestRunRenewal_StoreErrorStopsBeforeIssuing(t *testing.T) {
-	st := &testutil.FakeStore{DueErr: errors.New("db down")}
+	st := &storefake.FakeStore{DueErr: errors.New("db down")}
 	iss := &testutil.FakeIssuer{}
 
 	renewalHandler(st, iss).runRenewal()
@@ -74,7 +75,7 @@ func TestRunRenewal_StoreErrorStopsBeforeIssuing(t *testing.T) {
 }
 
 func TestRunRenewal_OutOfPolicyCertIsSkipped(t *testing.T) {
-	st := &testutil.FakeStore{
+	st := &storefake.FakeStore{
 		ACMECertsDue: []*models.ACMECertificate{{ID: 1, Domain: "evil.other.org"}},
 	}
 	iss := &testutil.FakeIssuer{}

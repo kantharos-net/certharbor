@@ -18,8 +18,6 @@ import (
 	"time"
 
 	"certharbor/models"
-
-	appdb "certharbor/db"
 )
 
 // CertDetail holds parsed certificate metadata for the detail view.
@@ -67,7 +65,7 @@ type CertValidation struct {
 // allowed to import certharbor/models (Section 2's depguard rule), and
 // (nil, nil, nil, nil) when no certificate with that id exists.
 func (h *Handler) FetchCertificateDetail(id int) (*CertificateSummary, *CertDetail, []CertValidation, error) {
-	c, err := appdb.GetCert(h.db, id)
+	c, err := h.dataStore().GetCert(id)
 	if err != nil || c == nil {
 		return nil, nil, nil, err
 	}

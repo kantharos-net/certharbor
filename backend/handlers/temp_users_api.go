@@ -55,7 +55,7 @@ func tempUserStatus(u *appdb.TempUserRow, now time.Time) string {
 // ListTemporaryUsers is the data half of GET /api/v1/temporary-users,
 // replacing GET /admin/users-temp (adminUsersTempData).
 func (h *Handler) ListTemporaryUsers() ([]TempUserSummary, error) {
-	rows, err := appdb.ListTempUsers(h.db)
+	rows, err := h.dataStore().ListTempUsers()
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +91,7 @@ func (h *Handler) CreateTemporaryUser(r *http.Request, actorUsername, role, note
 	password := generateTempPassword(16)
 	hash := security.HashPassword(password)
 
-	id, err := appdb.CreateTempUser(h.db, username, hash, role, expiresAt, note)
+	id, err := h.dataStore().CreateTempUser(username, hash, role, expiresAt, note)
 	if err != nil {
 		return nil, NewValidationError("failed to create user: " + err.Error())
 	}
@@ -110,7 +110,7 @@ func (h *Handler) CreateTemporaryUser(r *http.Request, actorUsername, role, note
 // admin_users_temp page never gained a delete action, so this is a new
 // capability rather than a migration of an existing one.
 func (h *Handler) DeleteTemporaryUser(r *http.Request, actorUsername string, id int) error {
-	ok, err := appdb.DeleteTempUser(h.db, id)
+	ok, err := h.dataStore().DeleteTempUser(id)
 	if err != nil {
 		return err
 	}

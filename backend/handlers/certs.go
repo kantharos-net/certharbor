@@ -7,8 +7,6 @@ import (
 	"time"
 
 	"certharbor/models"
-
-	appdb "certharbor/db"
 )
 
 // ─── helper: formats a duration as a human-readable uptime string ────────────
@@ -59,7 +57,7 @@ func summarizeCert(c *models.Certificate) CertificateSummary {
 // case-insensitive substring match against name and domain. Moving q to SQL
 // is Phase 5's list-envelope work, not this one.
 func (h *Handler) ListCertificateSummaries(statusFilter, q string) ([]CertificateSummary, error) {
-	certs, err := appdb.GetCerts(h.db, statusFilter)
+	certs, err := h.dataStore().GetCerts(statusFilter)
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +111,7 @@ type StatusExpiring struct {
 // that APIStatus renders as JSON. Exported so backend/api's GET /api/v1/status
 // operation reuses this instead of duplicating the query and threshold logic.
 func (h *Handler) StatusSummary() (total int, expiringSoon []StatusExpiring) {
-	certs, _ := appdb.GetCerts(h.db, "active")
+	certs, _ := h.dataStore().GetCerts("active")
 	for _, c := range certs {
 		if d := daysLeftVal(c.ExpiresAt); d <= ExpiringSoonDays {
 			expiringSoon = append(expiringSoon, StatusExpiring{c.Name, c.Domain, d})

@@ -1,6 +1,7 @@
 import { getDashboard } from "@kantharos-net/certharbor-client";
 import { composeOrThrow, waitHealthy } from "../../helpers/compose.js";
 import { ApiSession, authedClient, newApiClient } from "../../helpers/apiClient.js";
+import { assertMatchesSpec } from "../../helpers/contract.js";
 import { FIXTURE_USERS } from "../../fixtures/test.js";
 import { expect, test } from "@playwright/test";
 
@@ -21,6 +22,7 @@ test("E2E-DASH-01: the dashboard aggregates certificate counts and CA status", {
   expect(res.error, "GET /api/v1/dashboard succeeded").toBeUndefined();
   const body = res.data;
   expect(body, "a body is returned").toBeTruthy();
+  assertMatchesSpec("get", "/api/v1/dashboard", 200, body);
 
   // The total and the byStatus breakdown must agree: this is the same
   // invariant TestAggregateSourceTags enforces statically (every field

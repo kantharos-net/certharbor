@@ -3,7 +3,7 @@ import { backendAddress, composeOrThrow, countExact, logs, upStack, waitHealthy 
 import { getEnvKey, setEnvKeys } from "../../helpers/envfile.js";
 import { probeTLS, validityMs } from "../../helpers/openssl.js";
 
-test("E2E-BOOT-04: UI_TLS_MODE=self-signed generates a self-signed leaf", async () => {
+test("E2E-BOOT-04: UI_TLS_MODE=self-signed generates a self-signed leaf", { tag: "@bootstrap" }, async () => {
   test.setTimeout(3 * 60_000);
 
   await composeOrThrow("down", "-v");

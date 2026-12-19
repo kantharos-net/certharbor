@@ -35,7 +35,7 @@ async function expectFatal(logContains: string | string[]): Promise<void> {
   }
 }
 
-test.describe.serial("bootstrap: fatals scenario", () => {
+test.describe.serial("bootstrap: fatals scenario", { tag: "@bootstrap" }, () => {
   // Only case (a)'s first sub-case was confirmed by a manual, out-of-harness
   // dry run on 2026-09-02, after discovering that entrypoint.sh's wait-for-
   // postgres loop hangs well past its nominal 60s when "postgres" has no

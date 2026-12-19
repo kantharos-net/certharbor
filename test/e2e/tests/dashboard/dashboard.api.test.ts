@@ -16,7 +16,7 @@ test.beforeAll(async () => {
   viewer = await authedClient(FIXTURE_USERS.viewer);
 });
 
-test("E2E-DASH-01: the dashboard aggregates certificate counts and CA status", async () => {
+test("E2E-DASH-01: the dashboard aggregates certificate counts and CA status", { tag: "@pr" }, async () => {
   const res = await viewer.call(() => getDashboard());
   expect(res.error, "GET /api/v1/dashboard succeeded").toBeUndefined();
   const body = res.data;
@@ -39,7 +39,7 @@ test("E2E-DASH-01: the dashboard aggregates certificate counts and CA status", a
   expect(body as unknown as Record<string, unknown>, "no acme key is present").not.toHaveProperty("acme");
 });
 
-test("E2E-DASH-02: the dashboard still returns 200 when the CA is unreachable", async () => {
+test("E2E-DASH-02: the dashboard still returns 200 when the CA is unreachable", { tag: "@pr" }, async () => {
   test.setTimeout(240_000);
 
   await composeOrThrow("stop", "step-ca");
@@ -61,7 +61,7 @@ test("E2E-DASH-02: the dashboard still returns 200 when the CA is unreachable", 
   }
 });
 
-test("E2E-DASH-03: the dashboard endpoint requires an authenticated session", async () => {
+test("E2E-DASH-03: the dashboard endpoint requires an authenticated session", { tag: "@pr" }, async () => {
   const anon = newApiClient();
   const res = await anon.call(() => getDashboard());
   expect(res.response?.status, "no cookie, no access").toBe(401);

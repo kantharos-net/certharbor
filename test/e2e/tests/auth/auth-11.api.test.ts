@@ -1,7 +1,7 @@
 import { apiMutation, csrfToken, loginOrThrow, newJar } from "../../helpers/session.js";
 import { createUser, disposableName, expect, test } from "../../fixtures/test.js";
 
-test("E2E-AUTH-11: DELETE /api/v1/session requires CSRF for a live session and ends it", async ({ admin }) => {
+test("E2E-AUTH-11: DELETE /api/v1/session requires CSRF for a live session and ends it", { tag: "@pr" }, async ({ admin }) => {
   const username = disposableName("auth11");
   const password = "Auth11-e2e-Pass1!";
   await createUser(admin, username, password, "viewer");
@@ -26,7 +26,7 @@ test("E2E-AUTH-11: DELETE /api/v1/session requires CSRF for a live session and e
   }
 });
 
-test("E2E-AUTH-11: anonymous DELETE /api/v1/session is idempotent", async () => {
+test("E2E-AUTH-11: anonymous DELETE /api/v1/session is idempotent", { tag: "@pr" }, async () => {
   const jar = await newJar();
   try {
     // csrf=optional exists solely so a stale or absent session can be cleared.

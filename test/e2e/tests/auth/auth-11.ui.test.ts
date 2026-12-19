@@ -11,7 +11,7 @@ async function signIn(page: import("@playwright/test").Page): Promise<void> {
   await expect(page.getByTestId("page-dashboard")).toBeVisible();
 }
 
-test("E2E-AUTH-11: the SPA sign-out control ends the session", async ({ page }) => {
+test("E2E-AUTH-11: the SPA sign-out control ends the session", { tag: "@pr" }, async ({ page }) => {
   await signIn(page);
   await page.goto(`${BASE_URL}/admin`);
   await expect(page.getByTestId("page-admin")).toBeVisible();

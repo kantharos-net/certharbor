@@ -27,7 +27,7 @@ test.beforeAll(async () => {
   admin = await authedClient(adminCredentials());
 });
 
-test("E2E-CERT-04: renew", async () => {
+test("E2E-CERT-04: renew", { tag: "@pr" }, async () => {
   test.setTimeout(180_000);
 
   const subject = `e2e-renew-${Date.now().toString(36)}`;
@@ -82,7 +82,7 @@ test("E2E-CERT-04: renew", async () => {
   expect(detail.data?.subject).toContain(`CN=${subject}.example.com`);
 });
 
-test("E2E-CERT-05: revoke changes status and is admin-only", async () => {
+test("E2E-CERT-05: revoke changes status and is admin-only", { tag: "@pr" }, async () => {
   test.setTimeout(120_000);
 
   const subject = `e2e-revoke-${Date.now().toString(36)}`;

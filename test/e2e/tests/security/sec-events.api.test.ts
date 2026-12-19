@@ -51,7 +51,7 @@ async function attemptLoopbackLogin(username: string, password: string): Promise
   return Number(res.stdout.trim());
 }
 
-test("E2E-SEC-EVENTS-01: security events pagination, search and outcome filter", async () => {
+test("E2E-SEC-EVENTS-01: security events pagination, search and outcome filter", { tag: "@pr" }, async () => {
   const before = await admin.call(() => listSecurityEvents({ query: { pageSize: 1 } }));
   expect(before.error, "baseline count request succeeded").toBeUndefined();
   const beforeTotal = before.data?.total ?? 0;
@@ -104,18 +104,18 @@ test("E2E-SEC-EVENTS-01: security events pagination, search and outcome filter",
   ).toEqual([]);
 });
 
-test("E2E-SEC-EVENTS-02: pageSize over 200 is rejected with 422", async () => {
+test("E2E-SEC-EVENTS-02: pageSize over 200 is rejected with 422", { tag: "@pr" }, async () => {
   const res = await admin.call(() => listSecurityEvents({ query: { pageSize: 201 } }));
   expect(res.response?.status).toBe(422);
 });
 
-test("E2E-SEC-EVENTS-03: the endpoint requires an authenticated admin session", async () => {
+test("E2E-SEC-EVENTS-03: the endpoint requires an authenticated admin session", { tag: "@pr" }, async () => {
   const anon = newApiClient();
   const res = await anon.call(() => listSecurityEvents({}));
   expect(res.response?.status, "no cookie, no access").toBe(401);
 });
 
-test("E2E-SEC-EVENTS-04: ::1 unblocks end to end -- the rate limiter is actually cleared", async () => {
+test("E2E-SEC-EVENTS-04: ::1 unblocks end to end -- the rate limiter is actually cleared", { tag: "@pr" }, async () => {
   test.setTimeout(120_000);
 
   // Four failed attempts leave the allowance unexhausted (backend/handlers/
@@ -163,7 +163,7 @@ test("E2E-SEC-EVENTS-04: ::1 unblocks end to end -- the rate limiter is actually
   expect(cleanup.error, `final cleanup of ::1 succeeded: ${JSON.stringify(cleanup.error)}`).toBeUndefined();
 });
 
-test("E2E-SEC-EVENTS-05: unblocking a non-canonical IP form is rejected with 422", async () => {
+test("E2E-SEC-EVENTS-05: unblocking a non-canonical IP form is rejected with 422", { tag: "@pr" }, async () => {
   // "0:0:0:0:0:0:0:1" is the same address as "::1" but not its canonical,
   // compressed form -- deleteIPBlockInput's guard must reject it rather than
   // silently clearing nothing.

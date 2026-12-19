@@ -68,7 +68,7 @@ async function confirmEnrollmentViaUi(page: Page, secret: string): Promise<void>
   await expect(page.getByText("Two-factor authentication is enabled on this account.")).toBeVisible();
 }
 
-test("E2E-MFA-01: enroll, confirm, see recovery codes once, then disable with dual reauth", async ({
+test("E2E-MFA-01: enroll, confirm, see recovery codes once, then disable with dual reauth", { tag: "@pr" }, async ({
   page,
   admin,
 }) => {
@@ -115,7 +115,7 @@ test("E2E-MFA-01: enroll, confirm, see recovery codes once, then disable with du
   await expect(page.getByTestId("mfa-disable")).toHaveCount(0);
 });
 
-test("E2E-MFA-02: a wrong confirmation code is refused, leaves enrollment pending, shows no recovery codes", async ({
+test("E2E-MFA-02: a wrong confirmation code is refused, leaves enrollment pending, shows no recovery codes", { tag: "@pr" }, async ({
   page,
   admin,
 }) => {
@@ -138,7 +138,7 @@ test("E2E-MFA-02: a wrong confirmation code is refused, leaves enrollment pendin
   await expect(enrollment.getByLabel("Code from your authenticator app")).toHaveValue("");
 });
 
-test("E2E-MFA-03: disabling with the correct password but a wrong code is refused, MFA stays enabled", async ({
+test("E2E-MFA-03: disabling with the correct password but a wrong code is refused, MFA stays enabled", { tag: "@pr" }, async ({
   page,
   admin,
 }) => {
@@ -159,7 +159,7 @@ test("E2E-MFA-03: disabling with the correct password but a wrong code is refuse
   await expect(page.getByRole("button", { name: "Enable 2FA" })).toHaveCount(0);
 });
 
-test("E2E-MFA-04: disabling with a wrong password but a fresh code is refused, MFA stays enabled", async ({
+test("E2E-MFA-04: disabling with a wrong password but a fresh code is refused, MFA stays enabled", { tag: "@pr" }, async ({
   page,
   admin,
 }) => {

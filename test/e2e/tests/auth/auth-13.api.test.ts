@@ -9,7 +9,7 @@ import { createUser, disposableName, expect, test } from "../../fixtures/test.js
  * the gates that now close it: the profile rename, and the OIDC upsert's
  * refusal to touch a local row.
  */
-test.describe("E2E-AUTH-13: the viewer-to-admin escalation chain is refused at both gates", () => {
+test.describe("E2E-AUTH-13: the viewer-to-admin escalation chain is refused at both gates", { tag: "@pr" }, () => {
   test.skip(!FLAGS.oidc, "E2E_OIDC_ENABLED is unset: no mock IdP on the network");
 
   test("E2E-AUTH-13: neither the rename nor the upsert escalates a viewer", async ({ admin }) => {

@@ -21,7 +21,7 @@ test.beforeAll(async () => {
   viewer = await authedClient(FIXTURE_USERS.viewer);
 });
 
-test("E2E-PROV-01: the provisioner list matches the CA's own configuration", async () => {
+test("E2E-PROV-01: the provisioner list matches the CA's own configuration", { tag: "@pr" }, async () => {
   // jq ships in the step-ca image, which is what step-ca-bootstrap.sh relies on.
   // There is no `step-ca provisioner list` subcommand.
   const caJSON = await exec("step-ca", "sh", "-c", "cat /home/step/config/ca.json | jq -c '.authority.provisioners'");
@@ -43,7 +43,7 @@ test("E2E-PROV-01: the provisioner list matches the CA's own configuration", asy
   expect(rowsWhenHealthy, "the healthy response lists at least one provisioner").toBeGreaterThan(0);
 });
 
-test("E2E-PROV-02: the response degrades rather than failing when the CA is unreachable", async () => {
+test("E2E-PROV-02: the response degrades rather than failing when the CA is unreachable", { tag: "@pr" }, async () => {
   test.setTimeout(240_000);
   expect(rowsWhenHealthy, "E2E-PROV-01 must run first: it is this test's positive control").toBeGreaterThan(0);
 
@@ -61,7 +61,7 @@ test("E2E-PROV-02: the response degrades rather than failing when the CA is unre
   }
 });
 
-test("E2E-PROV-03: provisioners endpoint requires an authenticated session", async () => {
+test("E2E-PROV-03: provisioners endpoint requires an authenticated session", { tag: "@pr" }, async () => {
   const anon = newApiClient();
   const res = await anon.call(() => listProvisioners({}));
   expect(res.response?.status, "no cookie, no access").toBe(401);

@@ -22,7 +22,7 @@ async function expectCSRFProblem(route: MutationRoute, kind: string, res: APIRes
   expect(body.title, `${route.method} ${route.pattern} problem title`).toBe("Forbidden");
 }
 
-test.describe("E2E-CSRF-01: every API mutation rejects a missing and a wrong token", () => {
+test.describe("E2E-CSRF-01: every API mutation rejects a missing and a wrong token", { tag: "@pr" }, () => {
   test("E2E-CSRF-01: the role golden table covers every API mutation with CSRF", () => {
     const routes = csrfMutationRoutes();
     expect(routes.length, "derived from backend/testdata/roles.golden, not main.go").toBeGreaterThan(0);

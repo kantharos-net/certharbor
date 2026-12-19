@@ -3,7 +3,6 @@ package handlers
 
 import (
 	"context"
-	"crypto/subtle"
 	"database/sql"
 	"io/fs"
 	"log"
@@ -247,13 +246,4 @@ func (h *Handler) sessionInfo(r *http.Request) *models.SessionInfo {
 		}
 	}
 	return &models.SessionInfo{UserID: id, Username: username, Role: role, Theme: theme}
-}
-
-func (h *Handler) csrfOK(r *http.Request) bool {
-	s := h.sess(r)
-	token := r.FormValue("csrf_token")
-	sess, _ := s.Values["csrf_token"].(string)
-	// Guard against empty tokens before the constant-time comparison so an
-	// empty session token cannot be matched by an empty form value.
-	return token != "" && subtle.ConstantTimeCompare([]byte(token), []byte(sess)) == 1
 }

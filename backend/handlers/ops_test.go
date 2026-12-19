@@ -154,7 +154,7 @@ func TestSessionInfo_ThemeComesFromStoredUser(t *testing.T) {
 	if si.UserID != 3 || si.Username != "amy" || si.Role != "admin" || si.Theme != "light" {
 		t.Errorf("session info = %+v", si)
 	}
-	anon := h.sessionInfo(httptest.NewRequest("GET", "/", nil))
+	anon := h.sessionInfo(httptest.NewRequestWithContext(context.Background(), "GET", "/", nil))
 	if anon.UserID != 0 || anon.Theme != "dark" {
 		t.Errorf("anonymous info = %+v", anon)
 	}
@@ -164,30 +164,9 @@ func TestSessionInfo_ThemeComesFromStoredUser(t *testing.T) {
 	}
 }
 
-func TestCSRFOK_RequiresMatchingNonEmptyToken(t *testing.T) {
-	h := newMinimalHandler(&config.Config{})
-	withToken := func(session, form string) bool {
-		r := httptest.NewRequest("POST", "/", strings.NewReader("csrf_token="+form))
-		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		for _, c := range injectSession(t, h.store, map[interface{}]interface{}{"csrf_token": session}) {
-			r.AddCookie(c)
-		}
-		return h.csrfOK(r)
-	}
-	if !withToken("abc", "abc") {
-		t.Error("matching tokens must pass")
-	}
-	if withToken("abc", "abd") {
-		t.Error("mismatched token must fail")
-	}
-	if withToken("", "") {
-		t.Error("empty tokens must never match")
-	}
-}
-
 func TestOIDCSession_ShortLivedLaxAndClearable(t *testing.T) {
 	h := newMinimalHandler(&config.Config{})
-	r := httptest.NewRequest("GET", "/", nil)
+	r := httptest.NewRequestWithContext(context.Background(), "GET", "/", nil)
 	s := h.oidcSession(r)
 	if s.Options.MaxAge != 300 || s.Options.SameSite != http.SameSiteLaxMode || !s.Options.HttpOnly {
 		t.Errorf("options = %+v", s.Options)
@@ -297,11 +276,11 @@ func TestAuditNotificationsSave_WritesPrefixedEntry(t *testing.T) {
 	fs := &storefake.FakeStore{}
 	h := notifHandler(fs)
 	h.AuditNotificationsSave(nil, "alice")
-	h.AuditNotificationsSave(httptest.NewRequest("GET", "/", nil), "")
+	h.AuditNotificationsSave(httptest.NewRequestWithContext(context.Background(), "GET", "/", nil), "")
 	if len(fs.AuthLogs()) != 0 {
 		t.Fatal("nil request or empty user must not log")
 	}
-	r := httptest.NewRequest("GET", "/", nil)
+	r := httptest.NewRequestWithContext(context.Background(), "GET", "/", nil)
 	r.RemoteAddr = "10.1.2.3:4444"
 	h.AuditNotificationsSave(r, "alice")
 	logs := fs.AuthLogs()
@@ -609,7 +588,7 @@ func consoleHandler(t *testing.T) (*Handler, *storefake.FakeStore) {
 	adminConsoleDir = dir
 	t.Cleanup(func() { adminConsoleDir = prev })
 	fs := &storefake.FakeStore{Users: map[int]*models.User{1: {ID: 1, Username: "root", Role: "admin"}}}
-	h := newMinimalHandler(&config.Config{DatabaseURL: "postgres://u:pw@db.internal:6543/app"})
+	h := newMinimalHandler(&config.Config{DatabaseURL: "postgres://u:pw@db.internal:6543/app"}) //nolint:gosec // G101: fixture DSN
 	h.SetStore(fs)
 	return h, fs
 }
@@ -949,11 +928,11 @@ func TestBackupFilePath_RejectsTraversalAndMissing(t *testing.T) {
 func TestAuditBackupCreate(t *testing.T) {
 	h, fs, _ := backupHandler(t, "postgres://u:p@h/db")
 	h.AuditBackupCreate(nil, "alice", "id1")
-	h.AuditBackupCreate(httptest.NewRequest("GET", "/", nil), "", "id1")
+	h.AuditBackupCreate(httptest.NewRequestWithContext(context.Background(), "GET", "/", nil), "", "id1")
 	if len(fs.AuthLogs()) != 0 {
 		t.Fatal("nil request or empty user must not log")
 	}
-	r := httptest.NewRequest("POST", "/", nil)
+	r := httptest.NewRequestWithContext(context.Background(), "POST", "/", nil)
 	r.RemoteAddr = "192.0.2.1:99"
 	h.AuditBackupCreate(r, "alice", "id1")
 	logs := fs.AuthLogs()

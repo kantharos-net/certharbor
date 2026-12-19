@@ -142,6 +142,12 @@ jobs:
       - name: The backend publishes no host port
         run: make backend-port-check-running
 
+      # The bootstrap tier runs Playwright on the runner host (scenario.sh), not
+      # in the harness image, so the harness dependencies must exist here.
+      - name: Install harness dependencies for the bootstrap tier
+        if: github.event_name == 'workflow_dispatch' && inputs.tier == 'bootstrap'
+        run: cd test/e2e && npm ci
+
       - name: Run the selected tier (manual dispatch)
         if: github.event_name == 'workflow_dispatch'
         env:

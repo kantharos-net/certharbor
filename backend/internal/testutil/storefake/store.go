@@ -1,4 +1,6 @@
-package testutil
+// Package storefake holds the in-memory store.Store fake. It is separate from
+// testutil because it imports certharbor/db, and db's own tests import testutil.
+package storefake
 
 import (
 	"context"

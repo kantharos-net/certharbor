@@ -64,7 +64,7 @@ test("E2E-UI-05: a revoked session sends the next data fetch to /login, drops ca
   const { username, password } = await freshUser(admin, "ui-expiry");
   await signIn(page, username, password);
   await expect(page.getByTestId("page-dashboard")).toBeVisible();
-  await expect(page.getByText(username)).toBeVisible();
+  await expect(page.getByText(username).first()).toBeVisible();
 
   // Revoke out of band with the browser's own cookies: the SPA is not told.
   const revoked = await apiMutation(page.context().request, "DELETE", `${BASE_URL}/api/v1/session`);

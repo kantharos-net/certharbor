@@ -145,6 +145,12 @@ Exclusions are limited to entry-point wiring and generated code: `backend/main.g
 
 Frontend: Vitest with the v8 provider, statements metric, include `frontend/src/**`, exclude `**/*.test.*`, `**/*.d.ts`, `src/main.tsx`. `frontend/vite/**` and `frontend/scripts/**` are build tooling: their tests stay in the unit tier but do not count toward the 85%. Command: `make frontend-test` with coverage enabled.
 
+### The db package
+
+`backend/db` is excluded from the unit metric (`^certharbor/db/` in `.github/coverage-exclude.txt`) and measured in the integration tier with its own 85% gate. Almost every function in it is a SQL statement wrapped in a few lines of Go, so a unit test would either assert the SQL text against a mock, which proves nothing about behavior, or need a seam that changes every exported signature. Options considered: sqlmock style tests (rejected: they pin query strings, not outcomes, and break on harmless rewrites), a store interface seam (rejected here: interfaces belong to the testutil card and the handlers already consume them), moving pure logic out of the package (rejected: the pure logic is three small helpers, not worth a new package). The decision is to unit test the pure logic in place (`ValidRole`, `resolveAdminPassword`, `nullableTime`, in `backend/db/logic_test.go`) and cover the SQL against real Postgres.
+
+The integration number comes from `make coverage-db-integration`, which runs `go test -tags=integration -p 1 -coverpkg=./db ./db` against the Postgres in `INTEGRATION_DB_DSN` and then `coverage-gate.sh db-integration`. The floor is `DB_INTEGRATION_FLOOR=85` in `.github/coverage-floors.env`; the ceiling rule does not apply because the floor starts at 85. The CI `db-integration` job runs it after `make integration`.
+
 ## Ratchet and floors
 
 `.github/scripts/coverage-gate.sh` currently fails below the floor and also fails above floor plus 5, so a stale floor cannot hide progress. Baseline on main 167c9cf is 30.7% with floor 28. The upper check would punish a wave that gains more than 5 points and would fail at 90.1% once the floor is 85, so the policy is:

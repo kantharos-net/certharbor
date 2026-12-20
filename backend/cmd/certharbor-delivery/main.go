@@ -190,7 +190,7 @@ func cmdExport(args []string) error {
 	}
 	defer func() { _ = conn.Close() }()
 
-	doc, err := delivery.Export(context.Background(), conn)
+	doc, err := delivery.Export(context.Background(), delivery.NewRegistryStore(conn))
 	if err != nil {
 		return fmt.Errorf("export failed: %w", err)
 	}
@@ -236,7 +236,7 @@ func cmdImport(args []string) error {
 	}
 	defer func() { _ = conn.Close() }()
 
-	diff, err := delivery.Import(context.Background(), conn, doc, delivery.NewAuditor(conn))
+	diff, err := delivery.Import(context.Background(), delivery.NewRegistryStore(conn), doc, delivery.NewAuditor(conn))
 	if err != nil {
 		return fmt.Errorf("import failed: %w", err)
 	}

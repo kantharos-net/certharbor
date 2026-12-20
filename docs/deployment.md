@@ -6,7 +6,7 @@ Requirements, the compose stack, secrets, the container image, and the Makefile.
 
 - Docker Engine with the Compose plugin (v2). `docker-compose.yml` has no top-level `version:` key, which is what actually marks it as a version-less Compose Spec file, not the top-level `secrets:` with file references or `depends_on: condition: service_healthy` it also uses, both of which exist in the older, versioned Compose formats too.
 - Ports: `443/tcp` by default for the UI (configurable via `UI_HTTPS_PORT`, published by the nginx origin `certharbor-console`, the backend publishes none), and `9443/tcp` for the step-ca API, which the stock `docker-compose.yml` publishes unconditionally (`ports: ["9443:9443"]` on the `step-ca` service). Remove that mapping yourself if you don't want step-ca reachable directly from outside the host.
-- A reachable PostgreSQL database if you're not using the bundled `postgres` container (the bundled container pins `postgres:16-alpine`, no other version is tested against this codebase).
+- A reachable PostgreSQL database if you're not using the bundled `postgres` container (the bundled container pins `postgres:16-alpine` via `POSTGRES_IMAGE`, which also supplies the backend image's pg_dump so bundles restore into the server, no other version is tested against this codebase).
 
 This page intentionally does not give CPU/RAM/disk sizing numbers or a supported-OS list: nothing in the repository benchmarks or states them, so a table here would be invented rather than verified.
 

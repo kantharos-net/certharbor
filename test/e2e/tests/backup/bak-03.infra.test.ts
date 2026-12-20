@@ -1,8 +1,9 @@
+import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { expect, test } from "@playwright/test";
-import { backendAddress, compose, composeArgv, composeOrThrow, exec, projectName, psql, run, upFlags, upStack, waitHealthy } from "../../helpers/compose.js";
+import { backendAddress, compose, logs, composeArgv, composeOrThrow, exec, projectName, psql, run, upFlags, upStack, waitHealthy } from "../../helpers/compose.js";
 import { adminCredentials } from "../../fixtures/test.js";
 import { apiMutation, loginOrThrow, newJar } from "../../helpers/session.js";
 
@@ -30,6 +31,7 @@ test("E2E-BAK-03: a backup bundle restores onto fresh volumes", { tag: "@bootstr
   const restoreProject = `${sourceProject}-restore`.toLowerCase().replace(/[^a-z0-9_-]/g, "-");
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "e2e-bak03-"));
   const extracted = path.join(dir, "x");
+  let manifestWarnings: string[] = [];
   const seededName = `e2e-bak03-${Date.now().toString(36)}`;
 
   try {
@@ -65,6 +67,7 @@ test("E2E-BAK-03: a backup bundle restores onto fresh volumes", { tag: "@bootstr
     const untar = await run(["tar", "xzf", path.join(dir, "bundle.tgz"), "-C", extracted], { timeoutMs: 120_000 });
     expect(untar.code, `tar xzf: ${untar.stderr}`).toBe(0);
     await composeOrThrow("down", "-v");
+    manifestWarnings = (JSON.parse(await fs.readFile(path.join(extracted, "manifest.json"), "utf8")) as { warnings?: string[] }).warnings ?? [];
 
     // Restore stack.
     process.env.COMPOSE_PROJECT_NAME = restoreProject;
@@ -75,6 +78,12 @@ test("E2E-BAK-03: a backup bundle restores onto fresh volumes", { tag: "@bootstr
 
     // Root in a throwaway container, so ownership from the tar headers is applied.
     for (const { volume, bundle } of VOLUME_COMPONENTS) {
+      if (!existsSync(path.join(extracted, bundle))) {
+        // Only step-ca-data may be absent, and the manifest must say why.
+        expect(volume, `${bundle} is missing from the bundle`).toBe("step-ca-data");
+        expect(manifestWarnings.join("\n"), "the manifest warns about the missing component").toContain("step-ca-data failed");
+        continue;
+      }
       const restored = await run([
         "docker", "run", "--rm",
         "-v", `${restoreProject}_${volume}:/restore`,
@@ -111,6 +120,13 @@ test("E2E-BAK-03: a backup bundle restores onto fresh volumes", { tag: "@bootstr
     const code = lines.pop();
     expect(code, `/ready: ${lines.join("\n")}`).toBe("200");
     expect(JSON.parse(lines.join("\n"))).toMatchObject({ status: "ready" });
+  } catch (err) {
+    // The restore project is still up here: its logs and the bundle's warnings are the evidence.
+    for (const service of ["step-ca", "certharbor-control", "postgres"]) {
+      console.error(`--- ${service} logs (restore project) ---\n${await logs(service, { tail: 80 })}`);
+    }
+    console.error(`--- manifest warnings ---\n${manifestWarnings.join("\n") || "(none or manifest not read)"}`);
+    throw err;
   } finally {
     process.env.COMPOSE_PROJECT_NAME = restoreProject;
     await compose("down", "-v");

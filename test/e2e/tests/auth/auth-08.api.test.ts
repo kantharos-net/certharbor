@@ -3,11 +3,12 @@ import { FLAGS } from "../../helpers/env.js";
 import {
   authenticateAtIdP,
   beginOIDCLogin,
+  completeCallback,
   mappedGroups,
   oidcLogin,
   tamperedStateCallback,
 } from "../../helpers/oidc.js";
-import { expect, test } from "../../fixtures/test.js";
+import { createUser, disposableName, expect, test } from "../../fixtures/test.js";
 
 // Every test on a flagged override stack skips with an explicit reason rather
 // than passing silently when the stack is absent (Section 2.7.1).
@@ -97,5 +98,47 @@ test.describe("E2E-AUTH-08: OIDC login against a mock IdP", { tag: "@pr" }, () =
       await psql(`SELECT role FROM users WHERE username = '${username}'`),
       "the mapped role is restored on the next login",
     ).toBe("manager");
+  });
+
+  test("E2E-AUTH-08: a subject colliding with a local account is denied and leaves the local row untouched", async ({ admin }) => {
+    const username = disposableName("oidc-collide");
+    await createUser(admin, username, "Auth08-e2e-Local1!", "viewer");
+    const hashBefore = await psql(`SELECT password_hash FROM users WHERE username = '${username}'`);
+
+    const result = await oidcLogin(username, { groups: [groups.admin], preferred_username: username });
+    expect(result.location, "a local-account collision is refused as denied").toBe("/login?error=denied");
+
+    expect(await psql(`SELECT role || ':' || auth_source FROM users WHERE username = '${username}'`)).toBe("viewer:local");
+    expect(await psql(`SELECT password_hash FROM users WHERE username = '${username}'`)).toBe(hashBefore);
+  });
+
+  test("E2E-AUTH-08: a deactivated OIDC account is refused as disabled and gets no session", async () => {
+    // Unique per run: the row outlives the test and a rerun would otherwise
+    // see it already inactive on the first login.
+    const subject = disposableName("oidc-disabled");
+    const username = `${subject}@example.com`;
+    const first = await oidcLogin(subject, { groups: [groups.viewer], email: username });
+    expect(first.location, "the first login provisions the account").toBe("/");
+
+    await psql(`UPDATE users SET is_active = false WHERE username = '${username}'`);
+    const second = await oidcLogin(subject, { groups: [groups.viewer], email: username });
+    expect(second.location, "an inactive account is refused as disabled").toBe("/login?error=disabled");
+
+    const session = await second.ctx.get("/api/v1/session");
+    expect(((await session.json()) as { state: string }).state, "no session exists").toBe("anonymous");
+  });
+
+  test("E2E-AUTH-08: a bogus authorization code fails the token exchange as auth_failed", async () => {
+    const { ctx, authorizeURL } = await beginOIDCLogin();
+    const callback = new URL(await authenticateAtIdP(authorizeURL, "oidc-bogus-code", { groups: [groups.manager] }));
+    callback.searchParams.set("code", "not-a-real-code");
+
+    const result = await completeCallback(ctx, callback.toString());
+    expect(result.status).toBe(302);
+    expect(result.location, "the state is valid, so only the code exchange can fail").toBe("/login?error=auth_failed");
+
+    const session = await ctx.get("/api/v1/session");
+    expect(((await session.json()) as { state: string }).state, "no session exists").toBe("anonymous");
+    expect(await psql(`SELECT count(*) FROM users WHERE username LIKE 'oidc-bogus-code%'`), "no row was created").toBe("0");
   });
 });

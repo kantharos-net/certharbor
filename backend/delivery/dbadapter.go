@@ -60,3 +60,25 @@ func (a dbRunStore) Latest(ctx context.Context, bindingID string) (*models.Deliv
 func (a dbRunStore) Record(ctx context.Context, run *models.DeliveryRun) error {
 	return appdb.RecordRun(ctx, a.db, run)
 }
+
+// dbRegistryStore adapts appdb's delivery_targets/delivery_bindings functions to RegistryStore.
+type dbRegistryStore struct{ db *sql.DB }
+
+// NewRegistryStore adapts a *sql.DB to RegistryStore.
+func NewRegistryStore(db *sql.DB) RegistryStore { return dbRegistryStore{db: db} }
+
+func (a dbRegistryStore) ListTargets(ctx context.Context) ([]*models.DeliveryTarget, error) {
+	return appdb.ListTargets(ctx, a.db)
+}
+
+func (a dbRegistryStore) ListAllBindings(ctx context.Context) ([]*models.DeliveryBinding, error) {
+	return appdb.ListAllBindings(ctx, a.db)
+}
+
+func (a dbRegistryStore) UpsertTarget(ctx context.Context, t *models.DeliveryTarget) error {
+	return appdb.UpsertTarget(ctx, a.db, t)
+}
+
+func (a dbRegistryStore) UpsertBinding(ctx context.Context, b *models.DeliveryBinding) error {
+	return appdb.UpsertBinding(ctx, a.db, b)
+}

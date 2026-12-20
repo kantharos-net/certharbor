@@ -112,6 +112,8 @@ export interface FakeApiState {
   // PATCH /admin/notifications answers 422 with these field errors when set.
   notificationsPatchErrors: { location: string; message: string }[] | undefined
   backups: FakeBackup[]
+  // When set, POST /certificates/import/paths answers 200 with a per-item error result.
+  importPathsError?: string
 }
 
 export interface FakeNotifications {
@@ -858,6 +860,10 @@ export function installFakeApi(
       }
       case 'POST /api/v1/certificates/import/paths': {
         const items = body as { name: string; domain: string; certPath: string }[]
+        if (state.importPathsError) {
+          const error = state.importPathsError
+          return json({ results: items.map((i) => ({ ref: i.name, status: 'error' as const, error })) })
+        }
         return json({ results: items.map((i) => ({ ref: i.name, status: 'ok' as const })) })
       }
       case 'GET /api/v1/users': {
@@ -1021,6 +1027,16 @@ export function installFakeApi(
       const action = userMatch[2]
       const user = state.users.find((u) => u.id === id)
       if (!user) return problem(404, 'Not Found', 'user not found')
+      if (method === 'GET' && !action) {
+        return json({
+          ...user,
+          email: `${user.username}@example.test`,
+          displayName: `${user.username} display`,
+          theme: 'dark',
+          totpEnabled: false,
+          ipBlocked: false,
+        })
+      }
       if (method === 'PATCH' && !action) {
         const patch = body as { role?: string; isActive?: boolean }
         if (patch.role !== undefined) user.role = patch.role

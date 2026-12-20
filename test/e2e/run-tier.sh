@@ -23,7 +23,7 @@ case "$tier" in
 esac
 
 if [[ "$tier" == "bootstrap" ]]; then
-  for scenario in selfsigned provided ca-down fingerprint fatals; do
+  for scenario in selfsigned provided ca-down fingerprint fatals config; do
     E2E_ARTIFACT_DIR="$repo_root/test/e2e/artifacts/bootstrap/infra/$scenario" \
       ./test/e2e/scenario.sh "$scenario"
   done
@@ -36,6 +36,23 @@ if [[ "${E2E_USE_PREBUILT_IMAGE:-}" == "1" ]]; then
 else
   docker build -t certharbor-harness:e2e -f test/e2e/Dockerfile .
 fi
+
+# Optional overlays, comma separated: E2E_OVERLAYS=oidc,mail. Each one adds its
+# compose file to the stack and the matching E2E_*_ENABLED flag to the harness,
+# which is what un-skips the flagged specs. Unset runs the stock stack.
+overrides=("${E2E_USE_PREBUILT_IMAGE:+test/e2e/compose.e2e-image.yml}")
+flag_env=()
+IFS=',' read -r -a overlays <<< "${E2E_OVERLAYS:-}"
+for overlay in "${overlays[@]}"; do
+  case "$overlay" in
+    "") ;;
+    oidc) compose+=(-f test/e2e/compose.e2e-oidc.yml); overrides+=(test/e2e/compose.e2e-oidc.yml); flag_env+=(-e E2E_OIDC_ENABLED=1) ;;
+    mail) compose+=(-f test/e2e/compose.e2e-mail.yml); overrides+=(test/e2e/compose.e2e-mail.yml); flag_env+=(-e E2E_MAIL_ENABLED=1) ;;
+    *) echo "unknown overlay '$overlay' in E2E_OVERLAYS (want oidc, mail)" >&2; exit 2 ;;
+  esac
+done
+overrides_joined="$(IFS=:; echo "${overrides[*]}")"
+overrides_joined="${overrides_joined#:}"
 
 # The only retry in the suite: stack bring-up, never a test.
 if ! "${compose[@]}" up -d --wait; then
@@ -55,13 +72,15 @@ for project in "${projects[@]}"; do
   fi
   docker run --rm \
     --network step-network \
+    --network-alias e2e-harness \
     -v "$repo_root:/repo" -v /var/run/docker.sock:/var/run/docker.sock \
     -w /e2e \
     -e BASE_URL=https://certharbor-console:8443 \
     -e BACKEND_URL=https://certharbor-control:8443 \
     -e E2E_REPO_ROOT=/repo \
     -e "E2E_ARTIFACT_DIR=$artifacts" \
-    -e "E2E_COMPOSE_OVERRIDES=${E2E_USE_PREBUILT_IMAGE:+test/e2e/compose.e2e-image.yml}" \
+    -e "E2E_COMPOSE_OVERRIDES=$overrides_joined" \
+    "${flag_env[@]}" \
     -e "COMPOSE_PROJECT_NAME=$project_name" \
     -e CI=true \
     certharbor-harness:e2e \

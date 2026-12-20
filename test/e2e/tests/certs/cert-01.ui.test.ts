@@ -17,17 +17,19 @@ import { FIXTURE_USERS } from "../../fixtures/test.js";
 test("E2E-CERT-01: every template card sets the hidden inputs the handler reads", { tag: "@pr" }, async ({ page }) => {
   const { username, password } = FIXTURE_USERS.manager;
   await page.goto(`${BASE_URL}/login`);
-  await page.fill('input[name="username"]', username);
-  await page.fill('input[name="password"]', password);
-  await Promise.all([
-    page.waitForURL(/\/(?!login)/),
-    page.click('button[type="submit"], input[type="submit"]'),
-  ]);
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: /Sign In/ }).click();
+  // A URL regex cannot detect sign-in: /\/(?!login)/ already matches the "//"
+  // after the scheme, so goto(/issue) used to race the login POST.
+  await expect(page.getByTestId("page-dashboard")).toBeVisible();
 
   await page.goto(`${BASE_URL}/issue`);
+  // The SPA fetches issuance options after mount, so the cards do not exist yet.
   const cards = page.locator(".template-card");
+  await expect(cards.first(), "the picker renders its cards").toBeVisible();
   const count = await cards.count();
-  expect(count, "the picker renders its cards").toBeGreaterThan(1);
+  expect(count, "the picker renders more than one card").toBeGreaterThan(1);
 
   const seen = new Set<string>();
 

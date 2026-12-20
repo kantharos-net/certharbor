@@ -2,7 +2,7 @@ services:
 
   # ─── PostgreSQL ────────────────────────────────────────────────────────────
   postgres:
-    image: postgres:16-alpine
+    image: "${POSTGRES_IMAGE:-postgres:16-alpine}"
     container_name: postgres
     restart: unless-stopped
     environment:
@@ -62,6 +62,8 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      args:
+        POSTGRES_IMAGE: "${POSTGRES_IMAGE:-postgres:16-alpine}"
     image: "${BACKEND_IMAGE:-certharbor-control:${IMAGE_TAG:-local}}"
     container_name: certharbor-control
     restart: unless-stopped

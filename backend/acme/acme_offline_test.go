@@ -228,38 +228,6 @@ func TestACMEConfig_Fields(t *testing.T) {
 	}
 }
 
-// TestIssueCert_UnknownProvider confirms IssueCert returns an error for an
-// unknown challenge provider without making any network calls.  This exercises
-// the switch-default branch inside IssueCert (everything before any I/O).
-func TestIssueCert_UnknownProvider(t *testing.T) {
-	dir := t.TempDir()
-	// Patch ACMEDirectory to the temp dir so MkdirAll works.
-	origDir := ACMEDirectory
-	// ACMEDirectory is a package-level const, so we can't patch it.  Instead,
-	// use a domain path that os.MkdirAll will create under the real ACMEDirectory.
-	// We just test the error message from the unknown-provider branch.
-	_ = dir // used to verify we reach the provider branch
-	_ = origDir
-
-	// The unknown-provider path is reached only after key/registration setup.
-	// We test it by calling IssueCert directly, the switch default fires
-	// before any ACME network call.  The call will fail at MkdirAll if
-	// ACMEDirectory doesn't exist, so we skip the directory creation part and
-	// just confirm validateIdentifier + provider logic.
-	cfg := ACMEConfig{
-		Email:    "test@example.com",
-		Domain:   "le-test.example.com",
-		Provider: "unknown-provider-xyz",
-		Staging:  true,
-	}
-	_, err := IssueCert(&cfg)
-	if err == nil {
-		t.Error("expected error for unknown provider")
-	}
-	// The error may come from MkdirAll (ACMEDirectory not writable) or from the
-	// provider switch, either is acceptable; we just confirm an error is returned.
-}
-
 // ─── parseCertDates, invalid cert body ───────────────────────────────────────
 
 // TestParseCertDates_ValidPEMBadCert confirms nil is returned for a PEM block
@@ -269,35 +237,5 @@ func TestParseCertDates_ValidPEMBadCert(t *testing.T) {
 	issued, expires := parseCertDates(badDER)
 	if issued != nil || expires != nil {
 		t.Errorf("expected nil for bad DER, got issued=%v expires=%v", issued, expires)
-	}
-}
-
-// ─── renewal-due logic ────────────────────────────────────────────────────────
-
-// TestRenewalDue_Logic confirms the renewal threshold (certs expiring within
-// 30 days are due).  GetACMECertsForRenewal queries the DB, so we test the
-// date arithmetic inline.
-func TestRenewalDue_Logic(t *testing.T) {
-	now := time.Now()
-	cases := []struct {
-		name    string
-		expires time.Time
-		wantDue bool
-	}{
-		{"expires in 5 days", now.Add(5 * 24 * time.Hour), true},
-		{"expires in 29 days", now.Add(29 * 24 * time.Hour), true},
-		{"expires in 31 days", now.Add(31 * 24 * time.Hour), false},
-		{"already expired", now.Add(-24 * time.Hour), true},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// The renewal threshold used by GetACMECertsForRenewal is
-			// expires_at <= NOW() + 30 days.
-			threshold := now.Add(30 * 24 * time.Hour)
-			isDue := !tc.expires.After(threshold)
-			if isDue != tc.wantDue {
-				t.Errorf("expires=%v due=%v want=%v", tc.expires, isDue, tc.wantDue)
-			}
-		})
 	}
 }

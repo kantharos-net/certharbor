@@ -83,3 +83,32 @@ function normaliseDN(dn: string): string {
 export function validityMs(cert: ProbedCert): number {
   return cert.notAfter.getTime() - cert.notBefore.getTime();
 }
+
+/**
+ * A self-signed EC P-256 pair valid for `days` days, for tests that need a
+ * certificate the stack's own CA cannot produce: a short expiry, or a foreign
+ * issuer whose chain check must fail.
+ */
+export async function selfSignedPair(commonName: string, days: number): Promise<{ certPem: string; keyPem: string }> {
+  const fs = await import("node:fs/promises");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "e2e-selfsigned-"));
+  try {
+    const res = await run(
+      [
+        "openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes",
+        "-days", String(days), "-subj", `/CN=${commonName}`, "-addext", `subjectAltName=DNS:${commonName}`,
+        "-keyout", path.join(dir, "key.pem"), "-out", path.join(dir, "cert.pem"),
+      ],
+      { timeoutMs: 30_000 },
+    );
+    if (res.code !== 0) throw new Error(`openssl req failed: ${res.stderr}`);
+    return {
+      certPem: await fs.readFile(path.join(dir, "cert.pem"), "utf8"),
+      keyPem: await fs.readFile(path.join(dir, "key.pem"), "utf8"),
+    };
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+}

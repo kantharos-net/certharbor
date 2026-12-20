@@ -19,6 +19,10 @@ export const AUTH_ENDPOINTS: readonly AuthEndpoint[] = [
   // and redirected to /login before DisableMfaForm's own onError could ever
   // render "Current password is incorrect." (MfaPage.tsx).
   { method: 'POST', path: '/api/v1/profile/mfa/disable' },
+  // changePassword (api/profile.go) answers a wrong current password with the
+  // same reauth 401. ProfilePage shows it inline; the global redirect would
+  // pre-empt that.
+  { method: 'POST', path: '/api/v1/profile/password' },
 ]
 
 export function isAuthEndpoint(method: string, url: string): boolean {

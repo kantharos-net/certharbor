@@ -197,6 +197,11 @@ coverage-backend: ## Unit-only backend coverage (no build tags) checked against 
 	cd $(GO_DIR) && go test -race -covermode=atomic -coverprofile=coverage.out ./... >/dev/null
 	./.github/scripts/coverage-gate.sh backend
 
+.PHONY: coverage-db-integration
+coverage-db-integration: ## certharbor/db coverage in the integration tier (needs Postgres), gated by DB_INTEGRATION_FLOOR
+	cd $(GO_DIR) && CERTHARBOR_INTEGRATION_REQUIRED=1 go test $(INTEGRATION_FLAGS) -covermode=atomic -coverpkg=./db -coverprofile=coverage-db-integration.out ./db >/dev/null
+	./.github/scripts/coverage-gate.sh db-integration
+
 .PHONY: coverage-frontend
 coverage-frontend: ## Vitest v8 coverage checked against .github/coverage-floors.env (run make frontend-install first)
 	cd $(WEB_DIR) && npm run coverage

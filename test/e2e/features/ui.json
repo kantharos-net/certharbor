@@ -9,6 +9,8 @@
       "tests": [
         "E2E-SPA-01",
         "E2E-AUTH-11",
+        "E2E-UI-01",
+        "E2E-UI-03",
         "E2E-SMOKE-06"
       ]
     },
@@ -17,16 +19,20 @@
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ]
     },
     {
       "id": "route:/reset-password",
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ]
     },
     {
       "id": "route:/",
@@ -34,7 +40,9 @@
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
       "tests": [
-        "E2E-SPA-01"
+        "E2E-SPA-01",
+        "E2E-UI-01",
+        "E2E-UI-03"
       ]
     },
     {
@@ -43,6 +51,9 @@
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
       "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03",
+        "E2E-UI-02",
         "E2E-SMOKE-06"
       ],
       "note": "E2E-SPA-01 reaches the dashboard through /, not this path"
@@ -54,6 +65,8 @@
       "tier": "ui",
       "tests": [
         "E2E-SPA-01",
+        "E2E-UI-01",
+        "E2E-UI-03",
         "E2E-SMOKE-06"
       ]
     },
@@ -62,8 +75,10 @@
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ]
     },
     {
       "id": "route:/issue",
@@ -71,7 +86,9 @@
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
       "tests": [
-        "E2E-CERT-01"
+        "E2E-CERT-01",
+        "E2E-UI-01",
+        "E2E-UI-03"
       ]
     },
     {
@@ -79,8 +96,10 @@
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ]
     },
     {
       "id": "route:/provisioners",
@@ -88,6 +107,8 @@
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
       "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03",
         "E2E-SMOKE-06"
       ]
     },
@@ -97,6 +118,8 @@
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
       "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03",
         "E2E-SMOKE-06"
       ]
     },
@@ -105,40 +128,50 @@
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ]
     },
     {
       "id": "route:/acme/issue",
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ]
     },
     {
       "id": "route:/le/settings",
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ]
     },
     {
       "id": "route:/le/logs",
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ]
     },
     {
       "id": "route:/profile",
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ]
     },
     {
       "id": "route:/profile/2fa",
@@ -147,7 +180,9 @@
       "tier": "ui",
       "tests": [
         "E2E-MFA-01",
-        "E2E-AUTH-04"
+        "E2E-AUTH-04",
+        "E2E-UI-01",
+        "E2E-UI-03"
       ]
     },
     {
@@ -156,24 +191,31 @@
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
       "tests": [
-        "E2E-AUTH-11"
-      ]
+        "E2E-AUTH-11",
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ],
+      "note": "placeholder page: covered by render and role tests only"
     },
     {
       "id": "route:/admin/activity",
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ]
     },
     {
       "id": "route:/admin/users",
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ]
     },
     {
       "id": "route:/admin/users/:id",
@@ -181,48 +223,61 @@
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
       "tests": [
-        "E2E-SPA-01"
-      ]
+        "E2E-SPA-01",
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ],
+      "note": "placeholder page: covered by render and role tests only"
     },
     {
       "id": "route:/admin/users-temp",
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ]
     },
     {
       "id": "route:/admin/security",
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ]
     },
     {
       "id": "route:/admin/console",
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ]
     },
     {
       "id": "route:/admin/about",
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ]
     },
     {
       "id": "route:/admin/integrity",
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ]
     },
     {
       "id": "route:/admin/backup",
@@ -230,6 +285,8 @@
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
       "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03",
         "E2E-SMOKE-06"
       ]
     },
@@ -238,17 +295,21 @@
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03"
+      ]
     },
     {
       "id": "route:*",
       "kind": "route",
       "source": "frontend/src/routes/routeList.ts",
       "tier": "ui",
-      "tests": [],
-      "gap": true,
-      "note": "NotFound catch-all in appRoutes.tsx"
+      "tests": [
+        "E2E-UI-01",
+        "E2E-UI-03",
+        "E2E-UI-02"
+      ]
     },
     {
       "id": "feat:ui.csp-no-violations",
@@ -278,6 +339,15 @@
       ]
     },
     {
+      "id": "feat:ui.navigation-links",
+      "kind": "feature",
+      "source": "frontend/src/navigation.ts",
+      "tier": "ui",
+      "tests": [
+        "E2E-UI-04"
+      ]
+    },
+    {
       "id": "feat:ui.sign-out",
       "kind": "feature",
       "source": "docs/plans/e2e-tests.md",
@@ -300,8 +370,9 @@
       "kind": "feature",
       "source": "docs/plans/e2e-tests.md",
       "tier": "ui",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-PROF-01"
+      ]
     },
     {
       "id": "feat:ui.history-page",

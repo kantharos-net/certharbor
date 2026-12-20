@@ -98,24 +98,28 @@
       "kind": "op",
       "source": "backend/testdata/roles.golden",
       "tier": "api",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-NOTIF-01"
+      ]
     },
     {
       "id": "op:PATCH /api/v1/admin/notifications",
       "kind": "op",
       "source": "backend/testdata/roles.golden",
       "tier": "api",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-NOTIF-01",
+        "E2E-NOTIF-02"
+      ]
     },
     {
       "id": "op:POST /api/v1/admin/notifications/test",
       "kind": "op",
       "source": "backend/testdata/roles.golden",
       "tier": "api",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-NOTIF-01"
+      ]
     },
     {
       "id": "feat:admin.backups",
@@ -140,18 +144,20 @@
       "kind": "feature",
       "source": "test/e2e/compose.e2e-mail.yml",
       "tier": "api",
-      "tests": [],
-      "gap": true,
-      "note": "SMTP settings and test mail, needs the mail overlay"
+      "tests": [
+        "E2E-NOTIF-01"
+      ],
+      "note": "settings round trip only: notifications are webhook-only, SMTP is used by password reset (mail delivery is E2E-AUTH-09)"
     },
     {
       "id": "feat:admin.notification-events",
       "kind": "feature",
       "source": "test/e2e/compose.e2e-mail.yml",
       "tier": "api",
-      "tests": [],
-      "gap": true,
-      "note": "expiry and failure notifications"
+      "tests": [
+        "E2E-NOTIF-02"
+      ],
+      "note": "expiry and issue_failed webhooks; renew_failed and auth burst are not covered here"
     },
     {
       "id": "feat:admin.console-commands",
@@ -225,9 +231,14 @@
       "kind": "feature",
       "source": "docs/plans/e2e-tests.md",
       "tier": "ui",
-      "tests": [],
-      "gap": true,
-      "note": "every admin page behavior beyond rendering"
+      "tests": [
+        "E2E-ADMUI-01",
+        "E2E-ADMUI-02",
+        "E2E-ADMUI-03",
+        "E2E-ADMUI-04",
+        "E2E-ADMUI-05",
+        "E2E-ADMUI-06"
+      ]
     }
   ]
 }

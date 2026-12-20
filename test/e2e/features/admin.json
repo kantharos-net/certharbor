@@ -231,9 +231,14 @@
       "kind": "feature",
       "source": "docs/plans/e2e-tests.md",
       "tier": "ui",
-      "tests": [],
-      "gap": true,
-      "note": "every admin page behavior beyond rendering"
+      "tests": [
+        "E2E-ADMUI-01",
+        "E2E-ADMUI-02",
+        "E2E-ADMUI-03",
+        "E2E-ADMUI-04",
+        "E2E-ADMUI-05",
+        "E2E-ADMUI-06"
+      ]
     }
   ]
 }

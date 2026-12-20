@@ -55,6 +55,7 @@ for project in "${projects[@]}"; do
   fi
   docker run --rm \
     --network step-network \
+    --network-alias e2e-harness \
     -v "$repo_root:/repo" -v /var/run/docker.sock:/var/run/docker.sock \
     -w /e2e \
     -e BASE_URL=https://certharbor-console:8443 \

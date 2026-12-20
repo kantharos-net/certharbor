@@ -109,7 +109,7 @@ jobs:
 
       - name: Run integration tests
         working-directory: .
-        run: make integration
+        run: make integration && make coverage-db-integration
         env:
           INTEGRATION_DB_DSN: postgres://certharbor_test:certharbor_test@localhost:5432/certharbor_test?sslmode=disable
           CERTHARBOR_ADMIN_PASSWORD: IntegrationTest123!

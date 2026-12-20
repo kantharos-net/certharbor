@@ -366,6 +366,7 @@
       "source": "docs/plans/e2e-tests.md",
       "tier": "ui",
       "tests": [
+        "E2E-PROF-01",
         "E2E-UI-11",
         "E2E-UI-18"
       ],

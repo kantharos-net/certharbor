@@ -1,35 +1,15 @@
 import { createHash } from "node:crypto";
-import * as fs from "node:fs";
-import * as path from "node:path";
 import { Page } from "@playwright/test";
 import { composeOrThrow, psql, waitOriginHealthy } from "../../helpers/compose.js";
-import { BASE_URL, REPO_ROOT, SPA_BASE } from "../../helpers/env.js";
+import { BASE_URL, SPA_BASE } from "../../helpers/env.js";
+import { getEnvKey } from "../../helpers/envfile.js";
+import { routeList } from "../../helpers/routeList.js";
 import { totpNow } from "../../helpers/totp.js";
 import { adminCredentials, authed, createUser, disposableName, expect, test } from "../../fixtures/test.js";
 
 // The SPA through the origin the way a browser meets it: HTTPS, so
 // SESSION_SECURE's __Host- cookies, nginx's document headers, and the router
 // mounted under SPA_BASE.
-
-interface SmokeRoute {
-  layout: string;
-  name: string;
-  smokePath: string;
-}
-
-/** frontend/src/routes/routeList.ts, the list the router is built from, read as text so the harness needs no frontend build. */
-function routeList(): SmokeRoute[] {
-  const src = fs.readFileSync(path.join(REPO_ROOT, "frontend", "src", "routes", "routeList.ts"), "utf8");
-  const routes: SmokeRoute[] = [];
-  for (const call of src.matchAll(/^\s*entry\((.*)\),\s*$/gm)) {
-    const args = [...(call[1] ?? "").matchAll(/'([^']*)'|"([^"]*)"|undefined/g)].map((m) => m[1] ?? m[2] ?? "");
-    const [layout, routePath, name, , , smoke] = args;
-    if (!layout || !routePath || !name) continue;
-    routes.push({ layout, name, smokePath: smoke || routePath });
-  }
-  expect(routes.length, "routeList.ts parsed into routes").toBeGreaterThan(20);
-  return routes;
-}
 
 function spa(p: string): string {
   return `${BASE_URL}${SPA_BASE}${p}`;
@@ -154,6 +134,30 @@ test.describe.serial("the SPA through the origin", { tag: "@pr" }, () => {
         if (/\ssrc=/.test(attrs ?? "")) continue;
         const hash = createHash("sha256").update(body ?? "").digest("base64");
         expect(csp, "the inline theme bootstrap is allowed by hash").toContain(`'sha256-${hash}'`);
+      }
+
+      // The shell's other headers, on the root, a deep link and the NotFound path:
+      // nginx serves all three from the same fallback location.
+      const hsts = getEnvKey("WEB_HSTS_MAX_AGE");
+      for (const p of ["/", "/certificates/1", "/no-such-page"]) {
+        const res = await anonContext.request.get(spa(p));
+        const h = res.headers();
+        expect(res.status(), `${p} status`).toBe(200);
+        expect(h["content-security-policy"], `${p} CSP equals the root's`).toBe(csp);
+        expect(h["x-frame-options"], `${p} X-Frame-Options`).toBe("DENY");
+        expect(h["x-content-type-options"], `${p} nosniff`).toBe("nosniff");
+        expect(h["referrer-policy"], `${p} Referrer-Policy`).toBe("strict-origin-when-cross-origin");
+        expect(h["cache-control"], `${p} index is never cached`).toBe("no-store");
+        if (hsts) expect(h["strict-transport-security"], `${p} HSTS`).toBe(`max-age=${hsts}`);
+        else expect(h["strict-transport-security"], `${p} no HSTS when WEB_HSTS_MAX_AGE is unset`).toBeUndefined();
+      }
+      const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1] ?? "");
+      expect(assets.length, "index.html references hashed assets").toBeGreaterThan(0);
+      for (const asset of assets) {
+        const res = await anonContext.request.get(spa(asset));
+        expect(res.status(), `${asset} status`).toBe(200);
+        expect(res.headers()["cache-control"], `${asset} is immutable`).toMatch(/\bimmutable\b/);
+        expect(res.headers()["x-content-type-options"], `${asset} nosniff`).toBe("nosniff");
       }
 
       const { username, password } = adminCredentials();

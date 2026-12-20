@@ -2,11 +2,9 @@ package delivery
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 
-	appdb "certharbor/db"
 	"certharbor/models"
 
 	"gopkg.in/yaml.v3"
@@ -38,10 +36,25 @@ type BindingEntry struct {
 	Params      json.RawMessage `yaml:"params,omitempty"`
 }
 
+// RegistryStore is the subset of delivery_targets/delivery_bindings
+// operations Export and Import need, narrowed so tests can substitute an
+// in-memory fake instead of a database.
+type RegistryStore interface {
+	ListTargets(ctx context.Context) ([]*models.DeliveryTarget, error)
+	ListAllBindings(ctx context.Context) ([]*models.DeliveryBinding, error)
+	UpsertTarget(ctx context.Context, t *models.DeliveryTarget) error
+	UpsertBinding(ctx context.Context, b *models.DeliveryBinding) error
+}
+
+// AuditRecorder is the audit surface Import writes to; *Auditor satisfies it.
+type AuditRecorder interface {
+	Record(success bool, reason string)
+}
+
 // Export reads the current delivery_targets/delivery_bindings rows and
 // returns them in the YAML shape, with credentials_ref stripped.
-func Export(ctx context.Context, db *sql.DB) (*RegistryDocument, error) {
-	targets, err := appdb.ListTargets(ctx, db)
+func Export(ctx context.Context, store RegistryStore) (*RegistryDocument, error) {
+	targets, err := store.ListTargets(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("listing targets: %w", err)
 	}
@@ -52,7 +65,7 @@ func Export(ctx context.Context, db *sql.DB) (*RegistryDocument, error) {
 		doc.Targets = append(doc.Targets, TargetEntry{Name: t.Name, Type: t.Type, Params: t.Params})
 	}
 
-	bindings, err := appdb.ListAllBindings(ctx, db)
+	bindings, err := store.ListAllBindings(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("listing bindings: %w", err)
 	}
@@ -111,10 +124,10 @@ func (d ImportDiff) String() string {
 // name are updated in place (type/params); targets absent from the file
 // are left untouched, never deleted, since credentials_ref (not exported)
 // must survive re-import.
-func Import(ctx context.Context, db *sql.DB, doc *RegistryDocument, audit *Auditor) (ImportDiff, error) {
+func Import(ctx context.Context, store RegistryStore, doc *RegistryDocument, audit AuditRecorder) (ImportDiff, error) {
 	var diff ImportDiff
 
-	existingTargets, err := appdb.ListTargets(ctx, db)
+	existingTargets, err := store.ListTargets(ctx)
 	if err != nil {
 		return diff, fmt.Errorf("listing existing targets: %w", err)
 	}
@@ -132,13 +145,13 @@ func Import(ctx context.Context, db *sql.DB, doc *RegistryDocument, audit *Audit
 		} else {
 			diff.TargetsCreated = append(diff.TargetsCreated, te.Name)
 		}
-		if err := appdb.UpsertTarget(ctx, db, target); err != nil {
+		if err := store.UpsertTarget(ctx, target); err != nil {
 			return diff, fmt.Errorf("upserting target %q: %w", te.Name, err)
 		}
 	}
 
 	// Re-read so newly created targets have IDs to bind against.
-	refreshedTargets, err := appdb.ListTargets(ctx, db)
+	refreshedTargets, err := store.ListTargets(ctx)
 	if err != nil {
 		return diff, fmt.Errorf("re-listing targets: %w", err)
 	}
@@ -147,7 +160,7 @@ func Import(ctx context.Context, db *sql.DB, doc *RegistryDocument, audit *Audit
 		idByName[t.Name] = t.ID
 	}
 
-	existingBindings, err := appdb.ListAllBindings(ctx, db)
+	existingBindings, err := store.ListAllBindings(ctx)
 	if err != nil {
 		return diff, fmt.Errorf("listing existing bindings: %w", err)
 	}
@@ -175,7 +188,7 @@ func Import(ctx context.Context, db *sql.DB, doc *RegistryDocument, audit *Audit
 		} else {
 			diff.BindingsCreated = append(diff.BindingsCreated, label)
 		}
-		if err := appdb.UpsertBinding(ctx, db, binding); err != nil {
+		if err := store.UpsertBinding(ctx, binding); err != nil {
 			return diff, fmt.Errorf("upserting binding %s: %w", label, err)
 		}
 	}

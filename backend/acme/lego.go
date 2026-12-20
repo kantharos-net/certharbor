@@ -43,6 +43,13 @@ const (
 	ACMEStagingCA    = "https://acme-staging-v02.api.letsencrypt.org/directory"
 )
 
+// storageDir is where IssueCert keeps the account key, registration and issued
+// certificates. It is a variable only so tests can redirect it to a temp dir.
+var storageDir = ACMEDirectory
+
+func accountKeyPath() string  { return filepath.Join(storageDir, filepath.Base(ACMEKeyFile)) }
+func accountFilePath() string { return filepath.Join(storageDir, filepath.Base(ACMEAccountFile)) }
+
 // validDomain accepts hostnames, FQDNs, and wildcards (*.example.com); mirrors
 // validIdentifier in package handlers (handlers/identifiers.go). Every label
 // must begin and end with an alphanumeric, so no separator or dot-segment can
@@ -61,7 +68,7 @@ func certDirFor(domain string) (string, error) {
 	if !validDomain.MatchString(domain) {
 		return "", fmt.Errorf("domain %q contains disallowed characters", domain)
 	}
-	return filepath.Join(ACMEDirectory, domain), nil
+	return filepath.Join(storageDir, domain), nil
 }
 
 // ACMEUser implements the registration.User interface for the ACME account.
@@ -130,7 +137,7 @@ func IssueCert(cfg *ACMEConfig) (*ACMEResult, error) {
 	}
 
 	// Load or create the account key (protected by issueMu)
-	privateKey, err := loadOrCreateKey(ACMEKeyFile)
+	privateKey, err := loadOrCreateKey(accountKeyPath())
 	if err != nil {
 		return nil, fmt.Errorf("account key: %w", err)
 	}
@@ -138,7 +145,7 @@ func IssueCert(cfg *ACMEConfig) (*ACMEResult, error) {
 	user := &ACMEUser{Email: cfg.Email, key: privateKey}
 
 	// Load existing registration if present (protected by issueMu)
-	if reg, err := loadRegistration(ACMEAccountFile); err == nil {
+	if reg, err := loadRegistration(accountFilePath()); err == nil {
 		user.Registration = reg
 	}
 
@@ -194,7 +201,7 @@ func IssueCert(cfg *ACMEConfig) (*ACMEResult, error) {
 			return nil, fmt.Errorf("registration: %w", err)
 		}
 		user.Registration = reg
-		saveRegistration(ACMEAccountFile, reg)
+		saveRegistration(accountFilePath(), reg)
 	}
 
 	// Request the certificate

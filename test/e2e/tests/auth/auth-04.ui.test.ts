@@ -44,7 +44,12 @@ test("E2E-AUTH-04: the SPA QR image encodes its manual-entry secret", { tag: "@p
   const code = await totpNow(rendered!);
   await enrollment.getByLabel("Code from your authenticator app").fill(code);
   await enrollment.getByRole("button", { name: "Confirm" }).click();
+  // Confirming first shows the one-time recovery codes; the disable form only
+  // renders once they are dismissed.
+  await expect(page.getByTestId("mfa-recovery-codes")).toBeVisible();
+  await page.getByRole("button", { name: "I've saved these codes" }).click();
   await expect(page.getByTestId("mfa-disable")).toBeVisible();
+  await expect(page.getByText("Two-factor authentication is enabled on this account.")).toBeVisible();
 
   await page.getByLabel("Current password").fill(password);
   await page.getByLabel("Authenticator code").fill(await totpNow(rendered!));

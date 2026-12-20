@@ -5,7 +5,7 @@ import { FIXTURE_USERS } from "../../fixtures/test.js";
 /**
  * The eleven-row issuance matrix lives in `api`. This companion exists for the
  * one property a request-level assertion cannot see: issue.html's template
- * picker sets the hidden `template`, `key_type` and `duration` inputs from
+ * picker sets the hidden `template`, `keyType` and `duration` inputs from
  * JavaScript, and a field-name drift between that script and
  * normalizeIssuePolicy would leave every `api` row green while the real form
  * silently submitted a default.
@@ -44,11 +44,12 @@ test("E2E-CERT-01: every template card sets the hidden inputs the handler reads"
 
     await card.click();
 
-    // Read the hidden inputs by the names the handler parses, not by id: an id
-    // rename is cosmetic, a name rename silently changes what the server gets.
+    // Read the hidden inputs by the field names the SPA form registers (they
+    // become the request body keys), not by id: a name rename silently changes
+    // what the server gets.
     const got = {
       template: await page.inputValue('input[name="template"]'),
-      keyType: await page.inputValue('input[name="key_type"]'),
+      keyType: await page.inputValue('input[name="keyType"]'),
       duration: await page.inputValue('input[name="duration"]'),
     };
 

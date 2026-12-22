@@ -25,12 +25,8 @@ services:
       - ./test/e2e/fixtures/pebble/certs:/test/certs/e2e:ro
     networks:
       - step-net
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--no-check-certificate", "-O", "/dev/null", "https://localhost:14000/dir"]
-      interval: 5s
-      timeout: 3s
-      retries: 12
-      start_period: 3s
+    # No healthcheck: the image is distroless (no shell, no wget), so nothing can
+    # probe it from inside. certharbor-control only dials pebble at issue time.
 
   certharbor-control:
     environment:
@@ -40,4 +36,4 @@ services:
       - ./test/e2e/fixtures/pebble/certs/minica.pem:/opt/certharbor/pebble/minica.pem:ro
     depends_on:
       pebble:
-        condition: service_healthy
+        condition: service_started

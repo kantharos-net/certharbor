@@ -97,4 +97,11 @@ for project in "${projects[@]}"; do
     certharbor-harness:e2e \
     npx playwright test --project="$project" --grep "$grep_re" --pass-with-no-tests "${extra_args[@]}" || status=$?
 done
+
+# The harness runs as root, so everything it wrote under test/e2e/artifacts is
+# root-owned and the host-side bootstrap scenarios (run after this in the
+# nightly tier) cannot mkdir beside it. Hand ownership back through the same
+# image; the harness containers keep root and the docker socket mount.
+docker run --rm -v "$repo_root:/repo" --entrypoint chown certharbor-harness:e2e \
+  -R "$(id -u):$(id -g)" /repo/test/e2e/artifacts || true
 exit "$status"

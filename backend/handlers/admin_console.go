@@ -16,9 +16,13 @@ import (
 	"certharbor/stepca"
 )
 
-const (
+const adminConsoleMaxOut = 16 * 1024
+
+// adminConsoleTimeout and adminConsoleDir are vars so tests can shorten the
+// timeout and use a working directory that exists on a CI runner.
+var (
 	adminConsoleTimeout = 8 * time.Second
-	adminConsoleMaxOut  = 16 * 1024
+	adminConsoleDir     = "/opt/certharbor"
 )
 
 // adminConsoleCommand describes a single allowlisted diagnostic command.
@@ -221,7 +225,7 @@ func runAdminConsoleCommand(ctx context.Context, c *adminConsoleCommand, ca step
 
 	//nolint:gosec // command name+args come from a fixed server-side allowlist; user only supplies an id
 	cmd := commandContext(cctx, c.Name, c.Args...)
-	cmd.Dir = "/opt/certharbor"
+	cmd.Dir = adminConsoleDir
 
 	out, err := cmd.CombinedOutput()
 	duration := time.Since(start).Round(time.Millisecond)

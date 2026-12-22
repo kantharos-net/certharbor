@@ -108,9 +108,10 @@
       "kind": "feature",
       "source": "test/e2e/compose.e2e-le.yml",
       "tier": "api",
-      "tests": [],
-      "gap": true,
-      "note": "no test uses pebble yet"
+      "tests": [
+        "E2E-LE-02"
+      ],
+      "note": "pebble overlay exercised by the nightly le leg"
     },
     {
       "id": "feat:boot.backup-excluded-on-fingerprint-stack",

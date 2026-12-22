@@ -14,7 +14,7 @@
 services:
 
   pebble:
-    image: ghcr.io/letsencrypt/pebble:v2.7.0
+    image: ghcr.io/letsencrypt/pebble:2.7.0
     container_name: pebble
     environment:
       TZ: "${TZ:-UTC}"
@@ -25,14 +25,17 @@ services:
       - ./test/e2e/fixtures/pebble/certs:/test/certs/e2e:ro
     networks:
       - step-net
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--no-check-certificate", "-O", "/dev/null", "https://localhost:14000/dir"]
-      interval: 5s
-      timeout: 3s
-      retries: 12
-      start_period: 3s
+    # No healthcheck: the image is distroless (no shell, no wget), so nothing can
+    # probe it from inside. certharbor-control only dials pebble at issue time.
 
   certharbor-control:
+    # The domains the le specs issue for. Pebble resolves them through Docker's
+    # DNS, so each must be an alias of the service that serves the challenge.
+    networks:
+      step-net:
+        aliases:
+          - le-api.e2e.test
+          - le-ui.e2e.test
     environment:
       LE_ACME_DIRECTORY_URL: "${LE_ACME_DIRECTORY_URL:-https://pebble:14000/dir}"
       LEGO_CA_CERTIFICATES:  /opt/certharbor/pebble/minica.pem
@@ -40,4 +43,4 @@ services:
       - ./test/e2e/fixtures/pebble/certs/minica.pem:/opt/certharbor/pebble/minica.pem:ro
     depends_on:
       pebble:
-        condition: service_healthy
+        condition: service_started

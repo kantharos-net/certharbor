@@ -6,6 +6,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Published image tag for the smoke-published job (for example 1.2.3 or main); empty skips it
+        type: string
+        default: ""
 
 concurrency:
   group: docker-${{ github.ref }}
@@ -105,3 +110,84 @@ jobs:
             CLIENT_VERSION=${{ (matrix.name == 'frontend' && startsWith(github.ref, 'refs/tags/v')) && steps.client-version.outputs.version || '' }}
           secrets: |
             npm_token=${{ (matrix.name == 'frontend' && startsWith(github.ref, 'refs/tags/v')) && secrets.GITHUB_TOKEN || '' }}
+
+  # Post-release gate: the smoke tier against the images ghcr now serves, not a
+  # local build. Smoke mutates state, so it only ever runs on a fresh stack.
+  smoke-published:
+    name: Smoke (published images)
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.image_tag != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    env:
+      COMPOSE_PROJECT_NAME: certharbor
+      CERTHARBOR_IMAGE_TAG: ${{ inputs.image_tag || github.ref_name }}
+      E2E_USE_PREBUILT_IMAGE: "1"
+      E2E_IMAGE_OVERRIDE: test/e2e/compose.e2e-published.yml
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      # metadata-action's semver tags drop the leading v of a git tag.
+      - name: Normalise the image tag
+        run: echo "CERTHARBOR_IMAGE_TAG=${CERTHARBOR_IMAGE_TAG#v}" >> "$GITHUB_ENV"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the harness image
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: ./test/e2e/Dockerfile
+          build-args: |
+            PLAYWRIGHT_IMAGE=mcr.microsoft.com/playwright:v1.66.0-noble
+          tags: certharbor-harness:e2e
+          push: false
+          load: true
+          cache-from: type=gha,scope=e2e-harness
+
+      - name: Generate secrets in-job
+        run: |
+          make setup FORCE=1
+          ADMIN_PW="$(openssl rand -base64 24)"
+          echo "::add-mask::${ADMIN_PW}"
+          cp .env.example .env
+          {
+            echo "CERTHARBOR_ADMIN_PASSWORD=${ADMIN_PW}"
+            echo "WEB_HOSTNAME=certharbor-console"
+            echo "PUBLIC_BASE_URL=https://certharbor-console:8443"
+            echo "SESSION_SECURE=true"
+            echo "UI_HTTPS_PORT=8443"
+          } >> .env
+          chmod 644 secrets/*
+
+      - name: Bring up the stack from the published images
+        run: docker compose -f docker-compose.yml -f test/e2e/compose.e2e-published.yml up -d --wait
+
+      - name: Smoke tier
+        run: make smoke
+
+      - name: Collect artifacts
+        if: always()
+        run: ./test/e2e/collect.sh artifacts/
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: smoke-published-${{ github.run_attempt }}
+          path: |
+            artifacts/
+            test/e2e/artifacts/
+          if-no-files-found: ignore

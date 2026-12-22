@@ -537,14 +537,23 @@ func startTLSRenewer(cfg *config.Config, caClient stepca.CA) {
 		slog.Info("TLS leaf auto-renewer started", "leaves", paths)
 		client := caClient
 		for {
-			if client == nil {
-				if c, err := stepca.New(cfg); err == nil {
-					client = c
-				} else {
-					slog.Debug("CA client construction still failing", "err", err)
-				}
-			}
-			time.Sleep(renewLeavesOnce(context.Background(), cfg, client, time.Now()))
+			var sleep time.Duration
+			client, sleep = tlsRenewerTick(context.Background(), cfg, client, time.Now())
+			time.Sleep(sleep)
 		}
 	})
+}
+
+// tlsRenewerTick is one renewer iteration: it builds the CA client if it is
+// still missing, then renews. It returns the client to carry into the next
+// tick and how long to sleep.
+func tlsRenewerTick(ctx context.Context, cfg *config.Config, client stepca.CA, now time.Time) (stepca.CA, time.Duration) {
+	if client == nil {
+		if c, err := stepca.New(cfg); err == nil {
+			client = c
+		} else {
+			slog.Debug("CA client construction still failing", "err", err)
+		}
+	}
+	return client, renewLeavesOnce(ctx, cfg, client, now)
 }

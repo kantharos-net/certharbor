@@ -59,7 +59,7 @@ test("E2E-BAK-01: the bundle is valid, complete and self-verifying", { tag: "@pr
     const listed = await run(["tar", "tzf", bundle], { timeoutMs: 60_000 });
     expect(listed.code, `tar tzf: ${listed.stderr}`).toBe(0);
     const entries = listed.stdout.split("\n").map((l) => l.trim()).filter(Boolean);
-    for (const expected of ["manifest.json", "postgres-certharbor.sql", "step-ca-data.tgz", "certharbor-data.tgz", "certharbor-certs.tgz", "certharbor-uploads.tgz"]) {
+    for (const expected of ["manifest.json", "postgres-certharbor.sql", "certharbor-data.tgz", "certharbor-certs.tgz", "certharbor-uploads.tgz"]) {
       expect(entries, `${expected} is in the bundle`).toContain(expected);
     }
 
@@ -80,12 +80,10 @@ test("E2E-BAK-01: the bundle is valid, complete and self-verifying", { tag: "@pr
       expect(digest, `${component.name} (${component.path}) digest matches the manifest`).toBe(component.sha256);
     }
 
-    const partial = await run(["tar", "tzf", path.join(extracted, "step-ca-data.tgz")], { timeoutMs: 60_000 });
-    expect(partial.code, `step-ca-data.tgz is a readable tarball: ${partial.stderr}`).toBe(0);
-    const inner = partial.stdout.split("\n").map((l) => l.trim()).filter(Boolean);
-    expect(inner.filter((e) => /^\.?\/?certs\/.+/.test(e)).length, "certs/ made it in with its contents").toBeGreaterThan(0);
-    expect(inner.filter((e) => /^\.?\/?config\/.+/.test(e)), "config/ carries no contents").toEqual([]);
-    expect(inner.filter((e) => /^\.?\/?secrets\//.test(e)), "secrets/ was never reached").toEqual([]);
+    // The control container (uid 10001) cannot read step-ca's 0600 config and secrets
+    // through the read-only mount. The component is left out and warned about; a
+    // truncated step-ca-data.tgz would restore into a CA that cannot start.
+    expect(entries, "no truncated step-ca-data.tgz is shipped").not.toContain("step-ca-data.tgz");
 
     const dump = await fs.readFile(path.join(extracted, "postgres-certharbor.sql"), "utf8");
     for (const table of ["certificates", "users", "cert_history"]) {

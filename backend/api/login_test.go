@@ -419,6 +419,12 @@ func TestMFA_WrongCodeIsRefusedAndStaysPending(t *testing.T) {
 }
 
 func TestMFA_ReplayedCodeIsRefused(t *testing.T) {
+	// A replay that lands in the next 30 second step is a fresh code, not a
+	// replay, and two password hashes under -race take seconds. Start early in
+	// a step so both uses share one.
+	if s := time.Now().Unix() % 30; s > 15 {
+		time.Sleep(time.Duration(30-s) * time.Second)
+	}
 	f := newLoginFixture(t, localLogin())
 	token := f.csrf(t)
 	code := f.totpCode(t)

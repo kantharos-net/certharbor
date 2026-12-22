@@ -406,7 +406,21 @@ func fileStatSHA256(path string) (int64, string, error) {
 	return size, hex.EncodeToString(h.Sum(nil)), nil
 }
 
-func writeDirTGZ(source, target string) error {
+// writeDirTGZ archives source into target. A failure part way (an unreadable
+// entry, typically a step-owned 0600 file in a volume mounted read-only under
+// another uid) removes target: a truncated archive restores into a volume that
+// looks populated but cannot start its service, so the component is left out
+// and the manifest warning is the only trace.
+func writeDirTGZ(source, target string) (err error) {
+	defer func() {
+		if err != nil {
+			_ = os.Remove(target)
+		}
+	}()
+	return writeDirTGZUnchecked(source, target)
+}
+
+func writeDirTGZUnchecked(source, target string) error {
 	info, err := os.Stat(source)
 	if err != nil {
 		return err

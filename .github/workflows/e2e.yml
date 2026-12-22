@@ -152,6 +152,21 @@ jobs:
       - name: The backend publishes no host port
         run: make backend-port-check-running
 
+      # First live step: a broken build fails here in minutes, before the full
+      # api and ui runs, on the stack that is already up (no second boot).
+      - name: Smoke tier
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          E2E_USE_PREBUILT_IMAGE: "1"
+        run: make smoke
+
+      # The bootstrap scenarios run Playwright on the host, not in the harness image.
+      - name: Install the host-side e2e deps (bootstrap scenarios)
+        if: github.event_name == 'workflow_dispatch' && (inputs.tier == 'bootstrap' || inputs.tier == 'nightly')
+        run: |
+          make client
+          cd test/e2e && npm ci && npm install --no-save ../../clients/ts/dist/client.tgz
+
       - name: Run the selected tier (manual dispatch)
         if: github.event_name == 'workflow_dispatch'
         env:

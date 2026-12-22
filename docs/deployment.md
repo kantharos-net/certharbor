@@ -93,6 +93,10 @@ docker build -f frontend/Dockerfile .
 
 Running the backend standalone (without Compose) needs a reachable PostgreSQL instance, a running step-ca and nginx in front of it for the SPA. For most deployments, use `docker-compose.yml` via `make up`.
 
+## Verifying a deployment
+
+`make smoke` is the deploy verification tier: health, login, one certificate issued through step-ca, a backup, a CSRF-protected mutation, the nginx security headers and the SPA routes, in under 3 minutes. It creates `smoke-*` data, so run it against a fresh deployment, not a populated production instance. The release workflow runs it against the published images on every `v*` tag. See the Smoke tier section of [docs/testing.md](testing.md#smoke).
+
 ## Makefile targets
 
 From `make help` (`.DEFAULT_GOAL := help`, self-documenting via `## ` comments):

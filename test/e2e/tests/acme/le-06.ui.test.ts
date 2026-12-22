@@ -69,12 +69,18 @@ test("E2E-LE-06: the ACME pages issue, list, log and delete a certificate", { ta
 
   await page.goto(`${BASE_URL}/acme`);
   page.once("dialog", (dialog) => void dialog.accept());
-  const deleted = page.waitForResponse((r) => r.request().method() === "DELETE" && r.url().includes("/api/v1/acme/certificates/"));
-  const refetched = page.waitForResponse((r) => r.request().method() === "GET" && r.url().includes("/api/v1/acme/certificates?"));
+  // Responses in arrival order, so a list fetch that predates the DELETE cannot be mistaken for the refetch.
+  const seen: { method: string; status: number; body: Promise<string> }[] = [];
+  page.on("response", (r) => {
+    if (!r.url().includes("/api/v1/acme/certificates")) return;
+    seen.push({ method: r.request().method(), status: r.status(), body: r.text().catch(() => "") });
+  });
   await page.getByRole("row").filter({ has: page.getByText(DOMAIN, { exact: true }) }).getByRole("button", { name: "Delete" }).click();
-  const deleteResponse = await deleted;
-  expect(deleteResponse.status(), `DELETE response: ${await deleteResponse.text()}`).toBeLessThan(300);
-  const refetch = await refetched;
-  expect(await refetch.text(), "the list refetched after the delete no longer has the domain").not.toContain(DOMAIN);
+  await expect.poll(() => seen.some((s) => s.method === "DELETE"), "the DELETE request was sent").toBe(true);
+  const deleteAt = seen.findIndex((s) => s.method === "DELETE");
+  expect(seen[deleteAt]?.status, `DELETE response: ${await seen[deleteAt]?.body}`).toBeLessThan(300);
+  await expect.poll(() => seen.slice(deleteAt + 1).some((s) => s.method === "GET"), "the list was refetched after the DELETE").toBe(true);
+  const refetch = seen.slice(deleteAt + 1).find((s) => s.method === "GET");
+  expect(await refetch?.body, "the refetched list no longer has the domain").not.toContain(DOMAIN);
   await expect(page.getByText(DOMAIN, { exact: true }), "the row disappears after delete").toHaveCount(0);
 });

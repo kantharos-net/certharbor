@@ -1,6 +1,7 @@
 import { deleteAcmeCertificate, listAcmeCertificates, patchAcmeSettings } from "@kantharos-net/certharbor-client";
 import { ApiSession, authedClient } from "../../helpers/apiClient.js";
 import { BASE_URL } from "../../helpers/env.js";
+import { pollUntil } from "../../helpers/poll.js";
 import { signInViaUi } from "../../helpers/ui.js";
 import { FIXTURE_USERS, requireFlag } from "../../fixtures/test.js";
 import { expect, test } from "@playwright/test";
@@ -42,7 +43,16 @@ test("E2E-LE-06: the ACME pages issue, list, log and delete a certificate", { ta
   await expect(page.getByTestId("page-acme"), "a successful submit lands on the list").toBeVisible();
   const row = page.getByRole("row").filter({ has: page.getByText(DOMAIN, { exact: true }) });
   await expect(row).toBeVisible();
-  await expect(row.getByText(/active/i), "the row turns active once pebble issued").toBeVisible({ timeout: 120_000 });
+  // The list does not poll, so a reload is how the page learns issuance finished.
+  await pollUntil(
+    "the row to turn active",
+    async () => {
+      await page.reload();
+      return row.getByText("active", { exact: true }).isVisible();
+    },
+    (visible) => visible,
+    { timeoutMs: 120_000, intervalMs: 3000 },
+  );
   await expect(row.getByRole("button", { name: "CRT" })).toBeVisible();
   await expect(row.getByRole("button", { name: "KEY" })).toBeVisible();
 

@@ -12,7 +12,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 e2e_dir="$repo_root/test/e2e"
 
 usage() {
-  echo "usage: $0 <selfsigned|provided|ca-down|fingerprint|fatals|config|secrets|restart|restore|renew|shutdown|use-https>" >&2
+  echo "usage: $0 <selfsigned|provided|ca-down|fingerprint|fatals|config|secrets|restart|restore|renew|shutdown|use-https|upgrade>" >&2
   exit 2
 }
 [[ -n "$scenario" ]] || usage
@@ -37,8 +37,17 @@ case "$scenario" in
   renew)       overrides="test/e2e/compose.e2e-config.yml";             filter='E2E-RENEW-01' ;;
   shutdown)    overrides="test/e2e/compose.e2e-fatals.yml";             filter='E2E-BOOT-08' ;;
   use-https)   overrides="test/e2e/compose.e2e-config.yml";             filter='E2E-CFG-01 USE_HTTPS' ;;
+  # The spec composes test/e2e/compose.e2e-upgrade.yml itself for phase one.
+  upgrade)     overrides="";                                            filter='E2E-BOOT-13' ;;
   *)           usage ;;
 esac
+
+# CI checks out one commit with no tags, so the previous release is read from
+# the remote rather than from the working copy.
+if [[ "$scenario" == "upgrade" && -z "${E2E_UPGRADE_FROM:-}" ]]; then
+  E2E_UPGRADE_FROM="$(git -C "$repo_root" ls-remote --tags --refs --sort=-v:refname origin 'v*' | sed -n '1s|.*refs/tags/v||p')"
+  export E2E_UPGRADE_FROM
+fi
 
 # E2E-BOOT-09 needs the fingerprint override's writable, empty ROOT_CERT path;
 # E2E-BOOT-02 needs the stock read-only mount so a root cert exists. They share a

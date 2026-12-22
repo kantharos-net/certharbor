@@ -27,7 +27,7 @@ if [[ "$tier" == "bootstrap" ]]; then
   # Every scenario runs even when an earlier one fails, so one broken scenario
   # cannot hide the rest; the tier still exits nonzero.
   failed=()
-  for scenario in restore selfsigned provided ca-down fingerprint fatals config secrets restart renew shutdown use-https; do
+  for scenario in restore selfsigned provided ca-down fingerprint fatals config secrets restart renew shutdown use-https upgrade; do
     E2E_ARTIFACT_DIR="$repo_root/test/e2e/artifacts/bootstrap/infra/$scenario" \
       ./test/e2e/scenario.sh "$scenario" || failed+=("$scenario")
   done

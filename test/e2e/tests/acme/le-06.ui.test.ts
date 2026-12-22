@@ -48,6 +48,8 @@ test("E2E-LE-06: the ACME pages issue, list, log and delete a certificate", { ta
     "the row to turn active",
     async () => {
       await page.reload();
+      // isVisible() does not wait, so let the table render before reading the badge.
+      await expect(row).toBeVisible();
       return row.getByText("active", { exact: true }).isVisible();
     },
     (visible) => visible,

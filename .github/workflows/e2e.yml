@@ -160,11 +160,12 @@ jobs:
           E2E_USE_PREBUILT_IMAGE: "1"
         run: make smoke
 
-      # The bootstrap tier runs Playwright on the runner host (scenario.sh), not
-      # in the harness image, so the harness dependencies must exist here.
-      - name: Install harness dependencies for the bootstrap tier
-        if: github.event_name == 'workflow_dispatch' && inputs.tier == 'bootstrap'
-        run: cd test/e2e && npm ci
+      # The bootstrap scenarios run Playwright on the host, not in the harness image.
+      - name: Install the host-side e2e deps (bootstrap scenarios)
+        if: github.event_name == 'workflow_dispatch' && (inputs.tier == 'bootstrap' || inputs.tier == 'nightly')
+        run: |
+          make client
+          cd test/e2e && npm ci && npm install --no-save ../../clients/ts/dist/client.tgz
 
       - name: Run the selected tier (manual dispatch)
         if: github.event_name == 'workflow_dispatch'

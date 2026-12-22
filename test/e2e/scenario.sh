@@ -12,7 +12,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 e2e_dir="$repo_root/test/e2e"
 
 usage() {
-  echo "usage: $0 <selfsigned|provided|ca-down|fingerprint|fatals|config|secrets|restart>" >&2
+  echo "usage: $0 <selfsigned|provided|ca-down|fingerprint|fatals|config|secrets|restart|restore>" >&2
   exit 2
 }
 [[ -n "$scenario" ]] || usage
@@ -33,6 +33,7 @@ case "$scenario" in
   config)      overrides="test/e2e/compose.e2e-config.yml";             filter='E2E-CERT-12' ;;
   secrets)     overrides="test/e2e/compose.e2e-secrets.yml";            filter='E2E-BOOT-10' ;;
   restart)     overrides="";                                            filter='E2E-BOOT-11' ;;
+  restore)     overrides="";                                            filter='E2E-BAK-03' ;;
   *)           usage ;;
 esac
 

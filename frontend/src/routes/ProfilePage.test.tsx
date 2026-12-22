@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { installClient } from '../api/client'
 import { installFakeApi } from '../test/fakeApi'
 import { renderRoutes } from '../test/render'
@@ -9,8 +9,10 @@ import { appRoutes } from './appRoutes'
 
 describe('profile page', () => {
   let eject: () => void
+  let handlers: { clearCache: Mock<() => void>; redirectToLogin: Mock<() => void> }
   beforeEach(() => {
-    eject = installClient({ clearCache: vi.fn(), redirectToLogin: vi.fn() })
+    handlers = { clearCache: vi.fn<() => void>(), redirectToLogin: vi.fn<() => void>() }
+    eject = installClient(handlers)
   })
   afterEach(() => eject())
 
@@ -130,5 +132,8 @@ describe('profile page', () => {
     expect(await screen.findByText('Current password is incorrect.')).toBeInTheDocument()
     // Not the generic toast path used for validation/other failures.
     expect(screen.queryByText('Password change failed.')).not.toBeInTheDocument()
+    // The 401 is a value for the form, not a session-expiry signal.
+    expect(handlers.redirectToLogin).not.toHaveBeenCalled()
+    expect(handlers.clearCache).not.toHaveBeenCalled()
   })
 })

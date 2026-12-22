@@ -10,7 +10,8 @@
         "E2E-SPA-01",
         "E2E-AUTH-11",
         "E2E-UI-01",
-        "E2E-UI-03"
+        "E2E-UI-03",
+        "E2E-SMOKE-06"
       ]
     },
     {
@@ -52,8 +53,10 @@
       "tests": [
         "E2E-UI-01",
         "E2E-UI-03",
-        "E2E-UI-02"
-      ]
+        "E2E-UI-02",
+        "E2E-SMOKE-06"
+      ],
+      "note": "E2E-SPA-01 reaches the dashboard through /, not this path"
     },
     {
       "id": "route:/certificates",
@@ -63,7 +66,8 @@
       "tests": [
         "E2E-SPA-01",
         "E2E-UI-01",
-        "E2E-UI-03"
+        "E2E-UI-03",
+        "E2E-SMOKE-06"
       ]
     },
     {
@@ -104,7 +108,8 @@
       "tier": "ui",
       "tests": [
         "E2E-UI-01",
-        "E2E-UI-03"
+        "E2E-UI-03",
+        "E2E-SMOKE-06"
       ]
     },
     {
@@ -114,7 +119,8 @@
       "tier": "ui",
       "tests": [
         "E2E-UI-01",
-        "E2E-UI-03"
+        "E2E-UI-03",
+        "E2E-SMOKE-06"
       ]
     },
     {
@@ -280,7 +286,8 @@
       "tier": "ui",
       "tests": [
         "E2E-UI-01",
-        "E2E-UI-03"
+        "E2E-UI-03",
+        "E2E-SMOKE-06"
       ]
     },
     {

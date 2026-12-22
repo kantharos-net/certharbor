@@ -1,0 +1,13 @@
+# Runs both application services from the images docker-build.yml published to
+# ghcr, for the post-release smoke run. CERTHARBOR_IMAGE_TAG is required: an
+# unset tag must fail loudly rather than fall back to a local build. Both pins
+# are needed, one left out silently runs that half from a local build.
+services:
+  certharbor-control:
+    image: ghcr.io/kantharos-net/certharbor-control:${CERTHARBOR_IMAGE_TAG:?set CERTHARBOR_IMAGE_TAG to a published tag}
+  certharbor-console:
+    image: ghcr.io/kantharos-net/certharbor-console:${CERTHARBOR_IMAGE_TAG:?set CERTHARBOR_IMAGE_TAG to a published tag}
+    # Same raise as compose.e2e-image.yml: a 429 would mask the asserted status.
+    environment:
+      WEB_RATE_LIMIT: "2000r/s"
+      WEB_RATE_BURST: "4000"

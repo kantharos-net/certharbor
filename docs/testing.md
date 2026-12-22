@@ -74,7 +74,19 @@ In CI the `contract` job runs `make contract` on every push and PR. `contract-fu
 
 ### smoke
 
-Allowed: an already running stack, read-only requests, container status. Forbidden: mutating shared data, anything over a few minutes. Declaration: Playwright tests tagged `@smoke` plus the `preview` and `backend-port-check-running` Make targets. A smoke run is the first thing CI does after bringing the stack up so failures there stop the live tiers early.
+Allowed: a running compose stack, a few API calls and one browser session, small state changes under the `smoke-` name prefix. Forbidden: stopping or restarting any container, anything that needs more than the 3 minute budget. Declaration: Playwright tests tagged `{ tag: "@smoke" }` in the `api` and `ui` projects (no separate project), plus the `preview` and `backend-port-check-running` Make targets. A smoke run is the first thing CI does after bringing the stack up so failures there stop the live tiers early.
+
+#### Smoke tier
+
+Smoke is the deploy verification tier: after a deploy, or on every PR before the full suite, it answers "did the stack boot and do its core paths work". Run it with `make smoke`, which is `make e2e TIER=smoke`: it brings the compose stack up if needed and runs `--grep @smoke` for the `api` project and then the `ui` project through the harness image. `E2E_USE_PREBUILT_IMAGE=1` skips the harness build, and `E2E_IMAGE_OVERRIDE=<overlay>` swaps the image overlay.
+
+Coverage: `/health` through nginx and the backend (E2E-SMOKE-01), `/ready` (E2E-HLTH-02), local login (E2E-AUTH-01), one certificate issued through step-ca and revoked again (E2E-SMOKE-02), backup create (E2E-SMOKE-03), one mutation rejected without a CSRF token and accepted with one (E2E-SMOKE-04), nginx security headers on `/` and `/api` (E2E-SMOKE-05), and the SPA shell plus login, dashboard, certificates, provisioners, history and backup routes (E2E-SMOKE-06). Destructive specs such as E2E-HLTH-01, which stops step-ca and Postgres, are never tagged `@smoke`.
+
+Budget: 3 minutes of Playwright wall time per project run, excluding image build and `compose up --wait`. `run-tier.sh` passes `--global-timeout=180000` for the smoke tier, so an overrun fails instead of drifting.
+
+Because smoke creates a certificate, a backup and a viewer user, point it at a freshly deployed stack (staging or a new install), not a populated production instance. Its resources are named `smoke-*`, and the certificate is revoked by the spec.
+
+CI: job `e2e-main` in `e2e.yml` runs `make smoke` as its first live step, on the stack that is already up. On `v*` tags `docker-build.yml` job `smoke-published` boots the stack from the published ghcr images (`test/e2e/compose.e2e-published.yml`, tag from `CERTHARBOR_IMAGE_TAG`) and runs `make smoke`. Run it without a release through workflow dispatch of `docker-build.yml` with the `image_tag` input set to an existing published tag. New live-infra specs reuse the same `@smoke` tag rather than a second mechanism.
 
 ### live-api
 

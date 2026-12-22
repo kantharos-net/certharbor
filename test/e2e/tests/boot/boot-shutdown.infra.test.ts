@@ -5,7 +5,8 @@ import { pollUntil, sleep } from "../../helpers/poll.js";
 import { adminCredentials } from "../../fixtures/test.js";
 import { apiMutation, loginOrThrow, newJar } from "../../helpers/session.js";
 
-const BULK_MB = 300;
+// CI measured 855ms for 300MB, so 1500MB gives roughly 4s of build time.
+const BULK_MB = 1500;
 const MIN_BUILD_MS = 2_000;
 
 test.describe.serial("bootstrap: shutdown scenario", { tag: "@bootstrap" }, () => {

@@ -99,8 +99,9 @@ test.describe.serial("bootstrap: upgrade scenario", { tag: "@bootstrap" }, () =>
     try {
       const ready = await after.get("/ready");
       expect(ready.status(), `/ready after upgrade: ${await ready.text()}`).toBe(200);
-      await loginOrThrow(after, adminCredentials());
       await loginOrThrow(after, user);
+      // Last, so the jar holds the admin session the settings read needs.
+      await loginOrThrow(after, adminCredentials());
       const settings = await after.get("/api/v1/admin/notifications");
       expect(settings.status()).toBe(200);
       expect(((await settings.json()) as { expiryDays: number }).expiryDays, "the seeded setting survives the migration").toBe(SEEDED_EXPIRY_DAYS);

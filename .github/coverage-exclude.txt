@@ -14,3 +14,7 @@
 # Pure logic in the package (ValidRole, resolveAdminPassword, nullableTime) keeps
 # unit tests that run in the unit tier.
 ^certharbor/db/
+
+# Process wiring only (real os, database and signal bindings); all logic and its
+# tests live in cli.go.
+^certharbor/cmd/certharbor-delivery/main\.go:

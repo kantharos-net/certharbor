@@ -1,6 +1,9 @@
 package api_test
 
 import (
+	"context"
+	"database/sql"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -28,6 +31,9 @@ type storeServer struct {
 	Store *storefake.FakeStore
 	Users map[string]*models.User // keyed by role
 	Dir   string
+	Cfg   *config.Config
+	H     *handlers.Handler
+	CA    *testutil.FakeCA
 }
 
 const roleUserBase = 100
@@ -48,7 +54,8 @@ func newStoreServer(t *testing.T) *storeServer {
 	h := handlers.NewWithFS(nil, cfg, cookies, nil)
 	fake := &storefake.FakeStore{Users: map[int]*models.User{}}
 	h.SetStore(fake)
-	h.SetCAClient(&testutil.FakeCA{})
+	ca := &testutil.FakeCA{}
+	h.SetCAClient(ca)
 
 	users := map[string]*models.User{}
 	for i, role := range []string{"viewer", "manager", "admin"} {
@@ -85,7 +92,7 @@ func newStoreServer(t *testing.T) *storeServer {
 
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
-	return &storeServer{Server: srv, Store: fake, Users: users, Dir: dir}
+	return &storeServer{Server: srv, Store: fake, Users: users, Dir: dir, Cfg: cfg, H: h, CA: ca}
 }
 
 // clientFor returns a cookie-jar client logged in as the seeded user of role.
@@ -103,6 +110,17 @@ func (s *storeServer) clientFor(t *testing.T, role string) *http.Client {
 	return client
 }
 
+// sendJSON is send with a JSON request body.
+func (s *storeServer) sendJSON(t *testing.T, client *http.Client, method, path, body string) *http.Response {
+	t.Helper()
+	return doRequest(t, client, method, s.URL+path, strings.NewReader(body), func(r *http.Request) {
+		r.Header.Set("Content-Type", "application/json")
+		if method != http.MethodGet {
+			r.Header.Set("X-CSRF-Token", testCSRFToken)
+		}
+	})
+}
+
 // send issues method path with an empty body and the CSRF header on unsafe
 // methods, returning the response.
 func (s *storeServer) send(t *testing.T, client *http.Client, method, path string) *http.Response {
@@ -113,3 +131,28 @@ func (s *storeServer) send(t *testing.T, client *http.Client, method, path strin
 		}
 	})
 }
+
+// missingRowStore gives GetCert and GetACMECert the contract of the real db
+// package, which reports an absent row as (nil, nil); FakeStore returns
+// sql.ErrNoRows instead, which the handlers would surface as a 500.
+type missingRowStore struct{ *storefake.FakeStore }
+
+func (m missingRowStore) GetCert(id int) (*models.Certificate, error) {
+	c, err := m.FakeStore.GetCert(id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return c, err
+}
+
+func (m missingRowStore) GetACMECert(ctx context.Context, id int) (*models.ACMECertificate, error) {
+	c, err := m.FakeStore.GetACMECert(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return c, err
+}
+
+// useRealMissingRowSemantics swaps the server's store for missingRowStore.
+// Seed and inspect through s.Store as usual: it is the same underlying fake.
+func useRealMissingRowSemantics(s *storeServer) { s.H.SetStore(missingRowStore{s.Store}) }

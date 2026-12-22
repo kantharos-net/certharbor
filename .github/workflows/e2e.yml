@@ -12,7 +12,7 @@ on:
         options: [smoke, pr, nightly, bootstrap]
         default: pr
       overlays:
-        description: "Compose overlays for the run, comma separated: oidc, mail (empty for the stock stack)"
+        description: "Compose overlays for the run, comma separated: oidc, mail, le (empty for the stock stack)"
         type: string
         default: ""
 
@@ -166,6 +166,11 @@ jobs:
         run: |
           make client
           cd test/e2e && npm ci && npm install --no-save ../../clients/ts/dist/client.tgz
+
+      # The le overlay mounts these into pebble; nightly always runs an le leg.
+      - name: Generate the local ACME server's TLS material
+        if: github.event_name == 'workflow_dispatch' && (inputs.tier == 'nightly' || contains(inputs.overlays, 'le'))
+        run: make e2e-le-certs
 
       - name: Run the selected tier (manual dispatch)
         if: github.event_name == 'workflow_dispatch'

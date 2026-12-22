@@ -70,8 +70,11 @@ test("E2E-LE-06: the ACME pages issue, list, log and delete a certificate", { ta
   await page.goto(`${BASE_URL}/acme`);
   page.once("dialog", (dialog) => void dialog.accept());
   const deleted = page.waitForResponse((r) => r.request().method() === "DELETE" && r.url().includes("/api/v1/acme/certificates/"));
+  const refetched = page.waitForResponse((r) => r.request().method() === "GET" && r.url().includes("/api/v1/acme/certificates?"));
   await page.getByRole("row").filter({ has: page.getByText(DOMAIN, { exact: true }) }).getByRole("button", { name: "Delete" }).click();
   const deleteResponse = await deleted;
   expect(deleteResponse.status(), `DELETE response: ${await deleteResponse.text()}`).toBeLessThan(300);
+  const refetch = await refetched;
+  expect(await refetch.text(), "the list refetched after the delete no longer has the domain").not.toContain(DOMAIN);
   await expect(page.getByText(DOMAIN, { exact: true }), "the row disappears after delete").toHaveCount(0);
 });

@@ -1142,6 +1142,13 @@ export function installFakeApi(
     respondEmpty(operation: OperationKey, shape: 'page' | 'list' = 'page') {
       operationOverrides.set(operation, () => json(shape === 'page' ? emptyPage() : []))
     },
+    // Answer one operation with an arbitrary JSON body, for replies the
+    // stateful fake cannot produce (validation errors, odd statuses).
+    respondWith(operation: OperationKey, body: unknown, status = 200) {
+      operationOverrides.set(operation, () =>
+        json(body, status, status >= 400 ? 'application/problem+json' : 'application/json'),
+      )
+    },
     // Drop every override installed by the helpers above.
     reset() {
       operationOverrides.clear()

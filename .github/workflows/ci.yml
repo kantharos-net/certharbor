@@ -93,6 +93,11 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      mailpit:
+        image: axllent/mailpit:v1.21
+        ports:
+          - 1025:1025
+          - 8025:8025
 
     steps:
       - name: Checkout
@@ -107,10 +112,39 @@ jobs:
           cache: true
           cache-dependency-path: backend/go.sum
 
+      # step-ca needs its root certificate copied out of the container, which a
+      # services: entry cannot do, so it is started by hand.
+      - name: Start step-ca
+        working-directory: .
+        run: |
+          mkdir -p "$RUNNER_TEMP/stepca"
+          printf '%s' 'integration-ca-password' > "$RUNNER_TEMP/stepca/password"
+          docker run -d --name stepca -p 9000:9000 \
+            -e DOCKER_STEPCA_INIT_NAME=IntegrationCA \
+            -e DOCKER_STEPCA_INIT_DNS_NAMES=localhost \
+            -e DOCKER_STEPCA_INIT_PROVISIONER_NAME=admin \
+            -e DOCKER_STEPCA_INIT_PASSWORD=integration-ca-password \
+            smallstep/step-ca:0.31.0
+          for _ in $(seq 1 60); do
+            if docker exec stepca step ca health --ca-url https://localhost:9000 --root /home/step/certs/root_ca.crt >/dev/null 2>&1; then
+              docker cp stepca:/home/step/certs/root_ca.crt "$RUNNER_TEMP/stepca/root_ca.crt"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs stepca
+          echo "step-ca did not become healthy" >&2
+          exit 1
+
       - name: Run integration tests
         working-directory: .
         run: make integration && make coverage-db-integration
         env:
+          STEPCA_URL: https://localhost:9000
+          STEPCA_ROOT_CERT: ${{ runner.temp }}/stepca/root_ca.crt
+          STEPCA_PASSWORD_FILE: ${{ runner.temp }}/stepca/password
+          MAILPIT_SMTP_ADDR: localhost:1025
+          MAILPIT_API_URL: http://localhost:8025
           INTEGRATION_DB_DSN: postgres://certharbor_test:certharbor_test@localhost:5432/certharbor_test?sslmode=disable
           CERTHARBOR_ADMIN_PASSWORD: IntegrationTest123!
 

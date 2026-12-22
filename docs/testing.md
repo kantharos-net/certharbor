@@ -102,7 +102,7 @@ Allowed: Docker and compose control from the harness, restarting services, readi
 
 ### live-bootstrap
 
-Allowed: a fresh compose project and fresh volumes per scenario, using a `test/e2e/compose.e2e-*.yml` overlay. Declaration: a scenario name accepted by `test/e2e/scenario.sh`, run through `make e2e-bootstrap SCENARIO=<name>`. Scenarios: selfsigned, provided, ca-down, fingerprint, fatals. The matching Playwright files are `test/e2e/tests/boot/boot-*.infra.test.ts` and are driven by the scenario script, not by the generic `infra` run.
+Allowed: a fresh compose project and fresh volumes per scenario, using a `test/e2e/compose.e2e-*.yml` overlay. Declaration: a scenario name accepted by `test/e2e/scenario.sh`, run through `make e2e-bootstrap SCENARIO=<name>`. Scenarios: selfsigned, provided, ca-down, fingerprint, fatals, secrets, restart. The matching Playwright files are `test/e2e/tests/boot/boot-*.infra.test.ts` and are driven by the scenario script, not by the generic `infra` run.
 
 ### Live-test feature matrix
 

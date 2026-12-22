@@ -1,3 +1,6 @@
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import * as path from "node:path";
 import { expect, test } from "@playwright/test";
 import {
   backendAddress,
@@ -16,6 +19,8 @@ import {
 } from "../../helpers/compose.js";
 import { setEnvKeys } from "../../helpers/envfile.js";
 import { probeTLS } from "../../helpers/openssl.js";
+import { apiMutation, loginOrThrow, newJar } from "../../helpers/session.js";
+import { adminCredentials } from "../../fixtures/test.js";
 
 // Three cases share one CA identity (Section 3.1's teardown table): tearing
 // down step-ca-data between them would recompute the fingerprint and defeat
@@ -93,7 +98,7 @@ test.describe.serial("bootstrap: fingerprint scenario", { tag: "@bootstrap" }, (
       exec("step-ca", "curl", "-sk", "https://localhost:9443/health"),
       exec("certharbor-control", "test", "-e", "/opt/certharbor/data/root_ca.crt"),
       run(["curl", "-sk", `https://${backend}/ready`]),
-      run(["curl", "-sk", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "5", `https://${backend}/login`]),
+      run(["curl", "-sk", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "5", `https://${backend}/api/v1/session`]),
     ]);
     expect(caPs.stdout, "step-ca must stay healthy throughout").toContain('"Health":"healthy"');
     expect(caHealth.stdout.trim(), "step-ca's own /health must answer ok").toBe('{"status":"ok"}');
@@ -138,6 +143,43 @@ test.describe.serial("bootstrap: fingerprint scenario", { tag: "@bootstrap" }, (
     // Both leaves chain to the CA, so /ready names them as well as the status.
     const ready = await run(["curl", "-sk", `https://${await backendAddress()}/ready`]);
     expect(JSON.parse(ready.stdout)).toMatchObject({ status: "ready", backendCert: "ok", webCert: "ok" });
+  });
+
+  // The override drops /home/step, so the backup has nothing to archive for
+  // step-ca-data. Pinned here because the main suite's E2E-BAK-01 runs on the
+  // stock mount and cannot see this.
+  test("E2E-BOOT-12: backup excludes step-ca-data on the fingerprint stack", async () => {
+    test.setTimeout(5 * 60_000);
+
+    const jar = await newJar(`https://${await backendAddress()}`);
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "e2e-boot12-"));
+    try {
+      await loginOrThrow(jar, adminCredentials());
+      const created = await apiMutation(jar, "POST", "/api/v1/admin/backups");
+      expect(created.status(), `create backup: ${await created.text()}`).toBe(201);
+      const backup = (await created.json()) as { id: string; downloadUrl: string };
+
+      const res = await jar.get(backup.downloadUrl);
+      expect(res.status(), "the download still succeeds without the CA data").toBe(200);
+      const bundle = path.join(dir, "backup.tgz");
+      await fs.writeFile(bundle, await res.body());
+
+      const listed = await run(["tar", "tzf", bundle], { timeoutMs: 60_000 });
+      expect(listed.code, `tar tzf: ${listed.stderr}`).toBe(0);
+      const entries = listed.stdout.split("\n").map((l) => l.trim()).filter(Boolean);
+      expect(entries).toContain("manifest.json");
+      expect(entries, "no step-ca-data archive in the bundle").not.toContain("step-ca-data.tgz");
+
+      const untar = await run(["tar", "xzf", bundle, "-C", dir, "manifest.json"], { timeoutMs: 60_000 });
+      expect(untar.code, `tar xzf: ${untar.stderr}`).toBe(0);
+      const manifest = JSON.parse(await fs.readFile(path.join(dir, "manifest.json"), "utf8")) as { components: { name: string }[] };
+      const names = manifest.components.map((c) => c.name);
+      expect(names, "manifest lacks the step-ca-data component").not.toContain("step-ca-data");
+      expect(names, "the other components are still backed up").toEqual(expect.arrayContaining(["postgres", "certharbor-data", "certharbor-certs", "certharbor-uploads"]));
+    } finally {
+      await jar.dispose();
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   });
 });
 

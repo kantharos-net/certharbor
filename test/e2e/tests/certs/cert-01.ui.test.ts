@@ -5,7 +5,7 @@ import { FIXTURE_USERS } from "../../fixtures/test.js";
 /**
  * The eleven-row issuance matrix lives in `api`. This companion exists for the
  * one property a request-level assertion cannot see: issue.html's template
- * picker sets the hidden `template`, `key_type` and `duration` inputs from
+ * picker sets the hidden `template`, `keyType` and `duration` inputs from
  * JavaScript, and a field-name drift between that script and
  * normalizeIssuePolicy would leave every `api` row green while the real form
  * silently submitted a default.
@@ -17,17 +17,19 @@ import { FIXTURE_USERS } from "../../fixtures/test.js";
 test("E2E-CERT-01: every template card sets the hidden inputs the handler reads", { tag: "@pr" }, async ({ page }) => {
   const { username, password } = FIXTURE_USERS.manager;
   await page.goto(`${BASE_URL}/login`);
-  await page.fill('input[name="username"]', username);
-  await page.fill('input[name="password"]', password);
-  await Promise.all([
-    page.waitForURL(/\/(?!login)/),
-    page.click('button[type="submit"], input[type="submit"]'),
-  ]);
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: /Sign In/ }).click();
+  // A URL regex cannot detect sign-in: /\/(?!login)/ already matches the "//"
+  // after the scheme, so goto(/issue) used to race the login POST.
+  await expect(page.getByTestId("page-dashboard")).toBeVisible();
 
   await page.goto(`${BASE_URL}/issue`);
+  // The SPA fetches issuance options after mount, so the cards do not exist yet.
   const cards = page.locator(".template-card");
+  await expect(cards.first(), "the picker renders its cards").toBeVisible();
   const count = await cards.count();
-  expect(count, "the picker renders its cards").toBeGreaterThan(1);
+  expect(count, "the picker renders more than one card").toBeGreaterThan(1);
 
   const seen = new Set<string>();
 
@@ -42,11 +44,12 @@ test("E2E-CERT-01: every template card sets the hidden inputs the handler reads"
 
     await card.click();
 
-    // Read the hidden inputs by the names the handler parses, not by id: an id
-    // rename is cosmetic, a name rename silently changes what the server gets.
+    // Read the hidden inputs by the field names the SPA form registers (they
+    // become the request body keys), not by id: a name rename silently changes
+    // what the server gets.
     const got = {
       template: await page.inputValue('input[name="template"]'),
-      keyType: await page.inputValue('input[name="key_type"]'),
+      keyType: await page.inputValue('input[name="keyType"]'),
       duration: await page.inputValue('input[name="duration"]'),
     };
 

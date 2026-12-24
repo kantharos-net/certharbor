@@ -21,13 +21,13 @@ async function freshPostgres(): Promise<void> {
   await composeOrThrow("up", "-d", "--wait", "postgres");
 }
 
-async function expectFatal(logContains: string | string[]): Promise<void> {
+async function expectFatal(logContains: string | string[], exitTimeoutMs = 90_000): Promise<void> {
   await upStack("certharbor-control");
   // The scenario's own test/e2e/compose.e2e-fatals.yml sets restart:"no" for every
   // case in this file, not only (c), against the stock restart policy a
   // fatal exit restarts into the same fatal, and reading ExitCode mid-loop
   // races the next restart.
-  const state = await waitExited("certharbor-control", 90_000);
+  const state = await waitExited("certharbor-control", exitTimeoutMs);
   expect(state.ExitCode, "a deliberate fatal must exit non-zero").not.toBe(0);
   const log = await logs("certharbor-control");
   for (const needle of Array.isArray(logContains) ? logContains : [logContains]) {
@@ -62,11 +62,13 @@ test.describe.serial("bootstrap: fatals scenario", { tag: "@bootstrap" }, () => 
   });
 
   test("E2E-BOOT-07 (c): database unreachable", async () => {
-    test.setTimeout(3 * 60_000);
+    test.setTimeout(5 * 60_000);
     await freshPostgres();
     await composeOrThrow("stop", "postgres");
     setEnvKeys({ CERTHARBOR_ADMIN_PASSWORD: ADMIN_PW });
-    await expectFatal(["PostgreSQL not reachable", "Cannot connect to database:"]);
+    // entrypoint.sh waits a full 60s for the port before continuing, and only then does
+    // the Go connect fail, so the exit lands near 60s plus the connect error, past 90s.
+    await expectFatal(["PostgreSQL not reachable", "Cannot connect to database:"], 150_000);
   });
 
   // A malformed TRUSTED_PROXY_CIDRS is fatal. An empty one is not: the backend

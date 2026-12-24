@@ -36,15 +36,6 @@ async function expectFatal(logContains: string | string[]): Promise<void> {
 }
 
 test.describe.serial("bootstrap: fatals scenario", { tag: "@bootstrap" }, () => {
-  // Only case (a)'s first sub-case was confirmed by a manual, out-of-harness
-  // dry run on 2026-09-02, after discovering that entrypoint.sh's wait-for-
-  // postgres loop hangs well past its nominal 60s when "postgres" has no
-  // running container at all (fixed here by bringing postgres up healthy for
-  // every case, not just (b) and (c)), that fix is applied below but the
-  // full file, in order, including case (c)'s wait against a stopped (not
-  // absent) postgres, was not re-run end to end before this pass ended.
-  test.fixme(true, "E2E-BOOT-07 not yet re-verified end to end after the freshPostgres() fix, see comment above");
-
   test("E2E-BOOT-07 (a): weak SECRET_KEY", async () => {
     test.setTimeout(3 * 60_000);
     const original = await fs.readFile(SECRET_KEY_PATH);

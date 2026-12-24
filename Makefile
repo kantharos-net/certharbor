@@ -348,7 +348,7 @@ smoke: ## Smoke tier: @smoke Playwright tests, api then ui, 3 minute budget (E2E
 
 .PHONY: e2e-bootstrap
 e2e-bootstrap: ## Run one bootstrap scenario: make e2e-bootstrap SCENARIO=fingerprint
-	@test -n "$(SCENARIO)" || { echo "usage: make e2e-bootstrap SCENARIO=<selfsigned|provided|ca-down|fingerprint|fatals|secrets|restart|restore>"; exit 2; }
+	@test -n "$(SCENARIO)" || { echo "usage: make e2e-bootstrap SCENARIO=<selfsigned|provided|ca-down|fingerprint|fatals|secrets|restart|restore|renew|shutdown|use-https|upgrade>"; exit 2; }
 	./$(E2E_DIR)/scenario.sh $(SCENARIO)
 
 # Both rate limiters are process-local maps, so a restart clears them, turning

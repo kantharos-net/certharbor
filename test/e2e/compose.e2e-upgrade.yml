@@ -1,0 +1,13 @@
+# E2E-BOOT-13 phase one only: runs the previous release's published images so
+# the spec can seed data, then swaps to the current build on the same volumes.
+# E2E_UPGRADE_FROM is a bare version (0.1.6), required so an unset value fails
+# loudly instead of falling back to a local build. Both pins are needed, one
+# left out silently runs that half from the current source. certharbor-delivery
+# has no published package, so it is parked behind a profile nothing enables.
+services:
+  certharbor-control:
+    image: ghcr.io/kantharos-net/certharbor-control:${E2E_UPGRADE_FROM:?set E2E_UPGRADE_FROM to a published version}
+  certharbor-console:
+    image: ghcr.io/kantharos-net/certharbor-console:${E2E_UPGRADE_FROM:?set E2E_UPGRADE_FROM to a published version}
+  certharbor-delivery:
+    profiles: ["e2e-upgrade-never"]

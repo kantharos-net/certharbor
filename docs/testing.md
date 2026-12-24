@@ -104,7 +104,7 @@ Allowed: Docker and compose control from the harness, restarting services, readi
 
 ### live-bootstrap
 
-Allowed: a fresh compose project and fresh volumes per scenario, using a `test/e2e/compose.e2e-*.yml` overlay. Declaration: a scenario name accepted by `test/e2e/scenario.sh`, run through `make e2e-bootstrap SCENARIO=<name>`. Scenarios: selfsigned, provided, ca-down, fingerprint, fatals, secrets, restart, restore (E2E-BAK-03 restores a bundle into a second compose project with fresh volumes). The matching Playwright files are `test/e2e/tests/boot/boot-*.infra.test.ts` and are driven by the scenario script, not by the generic `infra` run.
+Allowed: a fresh compose project and fresh volumes per scenario, using a `test/e2e/compose.e2e-*.yml` overlay. Declaration: a scenario name accepted by `test/e2e/scenario.sh`, run through `make e2e-bootstrap SCENARIO=<name>`. Scenarios: selfsigned, provided, ca-down, fingerprint, fatals, secrets, restart, restore (E2E-BAK-03 restores a bundle into a second compose project with fresh volumes), renew, shutdown, use-https, upgrade (E2E-BOOT-13 seeds the previous release from ghcr via `compose.e2e-upgrade.yml`, then swaps to the current images without `-v`; `E2E_UPGRADE_FROM` overrides the version read from the latest `v*` tag). CI wiring overlays (image, noweb) are not features and have no matrix entry. The matching Playwright files are `test/e2e/tests/boot/boot-*.infra.test.ts` and are driven by the scenario script, not by the generic `infra` run.
 
 ### Live-test feature matrix
 

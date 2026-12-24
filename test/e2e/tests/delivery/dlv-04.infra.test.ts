@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { DLV_CERT, DLV_TARGET, ensureDeliveryStack, importRegistry, recordedArn, registryYaml, workerLogs } from "../../helpers/delivery.js";
+import { DLV_CERT, DLV_TARGET, ensureAcmBinding, ensureDeliveryStack, recordedArn, workerLogs } from "../../helpers/delivery.js";
 import { psqlRows } from "../../helpers/compose.js";
 import { pollUntil } from "../../helpers/poll.js";
 
@@ -7,12 +7,7 @@ test.describe.serial("bootstrap: delivery audit and metrics", { tag: "@bootstrap
   test.beforeAll(async () => {
     test.setTimeout(10 * 60_000);
     await ensureDeliveryStack();
-    await importRegistry(
-      registryYaml(
-        [{ name: DLV_TARGET, params: { region: "us-east-1" } }],
-        [{ certificate: DLV_CERT.name, target: DLV_TARGET, enabled: true, params: { region: "us-east-1", tags: { managedBy: "e2e" } } }],
-      ),
-    );
+    await ensureAcmBinding();
   });
 
   test("E2E-DLV-04: a push writes its audit row and its slog metric lines", async () => {

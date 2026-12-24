@@ -121,6 +121,25 @@ export async function exportRegistry(): Promise<string> {
   return res.stdout;
 }
 
+/**
+ * Creates the shared ACM binding unless it already exists. Not a re-import: an
+ * import overwrites the binding's target_params, which drops the ARN the worker
+ * recorded, and the next tick then skips the push (same fingerprint, last run a
+ * success), so the ARN never comes back.
+ */
+export async function ensureAcmBinding(): Promise<void> {
+  const existing = await psql(
+    `SELECT count(*) FROM delivery_bindings b JOIN delivery_targets t ON t.id = b.target_id WHERE t.name = '${DLV_TARGET}' AND b.certificate_name = '${DLV_CERT.name}'`,
+  );
+  if (existing !== "0") return;
+  await importRegistry(
+    registryYaml(
+      [{ name: DLV_TARGET, params: { region: "us-east-1" } }],
+      [{ certificate: DLV_CERT.name, target: DLV_TARGET, enabled: true, params: { region: "us-east-1", tags: { managedBy: "e2e" } } }],
+    ),
+  );
+}
+
 /** The ARN the worker recorded on the binding after its first successful push, once there is one. */
 export async function recordedArn(target: string): Promise<string> {
   return psql(

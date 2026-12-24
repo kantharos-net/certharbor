@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { listAcmCertificates, listAcmTags } from "../../helpers/acm.js";
 import { certificateID } from "../../helpers/certs.js";
 import { backendAddress } from "../../helpers/compose.js";
-import { DLV_CERT, DLV_TARGET, ensureDeliveryStack, importRegistry, recordedArn, registryYaml } from "../../helpers/delivery.js";
+import { DLV_CERT, DLV_TARGET, ensureAcmBinding, ensureDeliveryStack, recordedArn } from "../../helpers/delivery.js";
 import { pollUntil, sleep } from "../../helpers/poll.js";
 import { adminCredentials } from "../../fixtures/test.js";
 import { apiMutation, loginOrThrow, newJar } from "../../helpers/session.js";
@@ -17,13 +17,7 @@ test.describe.serial("bootstrap: delivery ACM target", { tag: "@bootstrap" }, ()
   test.beforeAll(async () => {
     test.setTimeout(10 * 60_000);
     await ensureDeliveryStack();
-    // Idempotent: the same binding E2E-DLV-02 creates, so this file also passes alone.
-    await importRegistry(
-      registryYaml(
-        [{ name: DLV_TARGET, params: { region: "us-east-1" } }],
-        [{ certificate: DLV_CERT.name, target: DLV_TARGET, enabled: true, params: { region: "us-east-1", tags: { managedBy: "e2e" } } }],
-      ),
-    );
+    await ensureAcmBinding();
   });
 
   test("E2E-DLV-03: an unchanged certificate is imported once, and a renewed one re-imports to the same ARN with a new fingerprint tag", async () => {

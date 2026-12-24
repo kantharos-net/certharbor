@@ -27,7 +27,7 @@ test.describe.serial("bootstrap: delivery registry YAML", { tag: "@bootstrap" },
     expect(first, "a first import creates the target and the binding").toContain("targets: +1 created, 0 updated; bindings: +1 created, 0 updated");
 
     const rows = await psql(
-      `SELECT t.type || '|' || t.params->>'region' || '|' || b.enabled FROM delivery_targets t JOIN delivery_bindings b ON b.target_id = t.id WHERE t.name = '${DLV_ROUNDTRIP_TARGET}'`,
+      `SELECT t.type || '|' || (t.params->>'region') || '|' || b.enabled FROM delivery_targets t JOIN delivery_bindings b ON b.target_id = t.id WHERE t.name = '${DLV_ROUNDTRIP_TARGET}'`,
     );
     expect(rows, "the row holds what the YAML said, params decoded as JSON").toBe("aws-acm|eu-west-1|false");
 

@@ -33,6 +33,8 @@ Allowed: a real Postgres reached through `DATABASE_URL` or the test's own helper
 
 Declaration: `//go:build integration` on the first line, file named `*_integration_test.go`. Run with `-tags=integration -p 1` because packages share one database.
 
+Prerequisites beyond Postgres: the SMTP tests (`backend/handlers/smtp_integration_test.go`) need a mailpit (`axllent/mailpit:v1.21`) with SMTP on `MAILPIT_SMTP_ADDR` (default `localhost:1025`) and its HTTP API on `MAILPIT_API_URL` (default `http://localhost:8025`). The step-ca tests (`backend/stepca/stepca_integration_test.go`) need a `smallstep/step-ca:0.31.0` container reachable at `STEPCA_URL` (default `https://localhost:9000`), the root certificate in the file named by `STEPCA_ROOT_CERT`, the provisioner password in the file named by `STEPCA_PASSWORD_FILE`, and optionally `STEPCA_PROVISIONER` (default `admin`). Without these services the tests skip locally; with `CERTHARBOR_INTEGRATION_REQUIRED=1` (set by `make integration` and so by CI) a missing service fails the run. The CI `integration` job starts mailpit as a service container and step-ca with `docker run`, because the root certificate has to be copied out of the container. LocalStack is not covered.
+
 Known gap: CI job `db-integration` runs only `./db/...`. The integration files in `backend/api` (5) and `backend/handlers` (1) never run in CI today. The `make integration` card (t_6f141d6f) closes this by running `go test -tags=integration -p 1 ./...`.
 
 ### contract

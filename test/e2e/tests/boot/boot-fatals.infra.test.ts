@@ -64,13 +64,13 @@ test.describe.serial("bootstrap: fatals scenario", { tag: "@bootstrap" }, () => 
   });
 
   test("E2E-BOOT-07 (c): database unreachable", async () => {
-    test.setTimeout(5 * 60_000);
+    test.setTimeout(11 * 60_000);
     await freshPostgres();
     await composeOrThrow("stop", "postgres");
     setEnvKeys({ CERTHARBOR_ADMIN_PASSWORD: ADMIN_PW });
-    // entrypoint.sh waits a full 60s for the port before continuing, and only then does
-    // the Go connect fail, so the exit lands near 60s plus the connect error, past 90s.
-    await expectFatal(["PostgreSQL not reachable", "Cannot connect to database:"], 150_000);
+    // entrypoint.sh retries nc 60 times, and with the postgres container stopped each try
+    // waits on a failing DNS lookup rather than sleeping 1s, so the loop takes minutes.
+    await expectFatal(["PostgreSQL not reachable", "Cannot connect to database:"], 9 * 60_000);
   });
 
   // A malformed TRUSTED_PROXY_CIDRS is fatal. An empty one is not: the backend

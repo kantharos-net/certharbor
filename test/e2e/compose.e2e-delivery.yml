@@ -1,0 +1,32 @@
+# The `delivery` bootstrap scenario (E2E-DLV-01..05). certharbor-delivery has no
+# listener and its only outbound dependency is AWS ACM, so a moto ACM mock stands
+# in for AWS. The SDK reads AWS_ENDPOINT_URL_ACM from the environment, so no code
+# change is needed to point the worker at it. Credentials are dummies: moto only
+# parses them, it never verifies a signature.
+services:
+  moto:
+    image: motoserver/moto:5.2.7
+    networks:
+      - step-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/moto-api/')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  certharbor-delivery:
+    environment:
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: e2e-dummy
+      AWS_SECRET_ACCESS_KEY: e2e-dummy
+      AWS_ENDPOINT_URL_ACM: http://moto:5000
+      # Five seconds so a reconcile pass is observable inside a test's timeout.
+      DELIVERY_TICK_INTERVAL: 5s
+    volumes:
+      # The worker reads the key and cert files at the paths certharbor-control
+      # recorded on the certificate row, so it needs the same mount, read-only.
+      - certharbor-control-certs:/opt/certharbor/certs:ro
+    depends_on:
+      moto:
+        condition: service_healthy

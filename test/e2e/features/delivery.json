@@ -6,8 +6,9 @@
       "kind": "feature",
       "source": "backend/cmd/certharbor-delivery",
       "tier": "infra",
-      "tests": [],
-      "gap": true,
+      "tests": [
+        "E2E-DLV-02"
+      ],
       "note": "worker reconciles inventory against targets"
     },
     {
@@ -15,8 +16,9 @@
       "kind": "feature",
       "source": "backend/delivery/targets/acm.go",
       "tier": "infra",
-      "tests": [],
-      "gap": true,
+      "tests": [
+        "E2E-DLV-03"
+      ],
       "note": "AWS ACM import against a mock"
     },
     {
@@ -24,8 +26,9 @@
       "kind": "feature",
       "source": "backend/cmd/certharbor-delivery",
       "tier": "infra",
-      "tests": [],
-      "gap": true,
+      "tests": [
+        "E2E-DLV-05"
+      ],
       "note": "no port bound"
     },
     {
@@ -33,16 +36,18 @@
       "kind": "feature",
       "source": "backend/delivery/yaml.go",
       "tier": "infra",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-DLV-01"
+      ]
     },
     {
       "id": "feat:delivery.audit-and-metrics",
       "kind": "feature",
       "source": "backend/delivery/audit.go",
       "tier": "infra",
-      "tests": [],
-      "gap": true
+      "tests": [
+        "E2E-DLV-04"
+      ]
     }
   ]
 }

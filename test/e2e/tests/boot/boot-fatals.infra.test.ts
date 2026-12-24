@@ -27,7 +27,9 @@ async function expectFatal(logContains: string | string[], exitTimeoutMs = 90_00
   // case in this file, not only (c), against the stock restart policy a
   // fatal exit restarts into the same fatal, and reading ExitCode mid-loop
   // races the next restart.
-  const state = await waitExited("certharbor-control", exitTimeoutMs);
+  const state = await waitExited("certharbor-control", exitTimeoutMs).catch(async (err: unknown) => {
+    throw new Error(`${String(err)}\n--- certharbor-control logs ---\n${await logs("certharbor-control")}`);
+  });
   expect(state.ExitCode, "a deliberate fatal must exit non-zero").not.toBe(0);
   const log = await logs("certharbor-control");
   for (const needle of Array.isArray(logContains) ? logContains : [logContains]) {

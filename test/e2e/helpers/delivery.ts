@@ -75,18 +75,24 @@ export interface RegistryBinding {
 }
 
 /**
- * The importer decodes `params` into a json.RawMessage, which the YAML decoder
- * fills from a string scalar, so each params value is a single-quoted JSON
- * string rather than a nested mapping.
+ * The importer decodes `params` into a json.RawMessage, which is a []byte. The
+ * YAML decoder refuses a string scalar and a nested mapping for it (both fail
+ * with "cannot unmarshal ... into json.RawMessage"); the only shape it accepts
+ * is a sequence of byte values, which is also what `export` writes. So params
+ * are emitted as the UTF-8 bytes of their JSON.
  */
+function paramsBytes(params: Record<string, unknown>): string {
+  return `[${[...Buffer.from(JSON.stringify(params), "utf8")].join(", ")}]`;
+}
+
 export function registryYaml(targets: RegistryTarget[], bindings: RegistryBinding[]): string {
   const lines = ["targets:"];
   for (const t of targets) {
-    lines.push(`  - name: ${t.name}`, "    type: aws-acm", `    params: '${JSON.stringify(t.params)}'`);
+    lines.push(`  - name: ${t.name}`, "    type: aws-acm", `    params: ${paramsBytes(t.params)}`);
   }
   lines.push("bindings:");
   for (const b of bindings) {
-    lines.push(`  - certificate: ${b.certificate}`, `    target: ${b.target}`, `    enabled: ${b.enabled}`, `    params: '${JSON.stringify(b.params ?? {})}'`);
+    lines.push(`  - certificate: ${b.certificate}`, `    target: ${b.target}`, `    enabled: ${b.enabled}`, `    params: ${paramsBytes(b.params ?? {})}`);
   }
   return `${lines.join("\n")}\n`;
 }

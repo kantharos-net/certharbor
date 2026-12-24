@@ -21,13 +21,15 @@ async function freshPostgres(): Promise<void> {
   await composeOrThrow("up", "-d", "--wait", "postgres");
 }
 
-async function expectFatal(logContains: string | string[]): Promise<void> {
+async function expectFatal(logContains: string | string[], exitTimeoutMs = 90_000): Promise<void> {
   await upStack("certharbor-control");
   // The scenario's own test/e2e/compose.e2e-fatals.yml sets restart:"no" for every
   // case in this file, not only (c), against the stock restart policy a
   // fatal exit restarts into the same fatal, and reading ExitCode mid-loop
   // races the next restart.
-  const state = await waitExited("certharbor-control", 90_000);
+  const state = await waitExited("certharbor-control", exitTimeoutMs).catch(async (err: unknown) => {
+    throw new Error(`${String(err)}\n--- certharbor-control logs ---\n${await logs("certharbor-control")}`);
+  });
   expect(state.ExitCode, "a deliberate fatal must exit non-zero").not.toBe(0);
   const log = await logs("certharbor-control");
   for (const needle of Array.isArray(logContains) ? logContains : [logContains]) {
@@ -36,15 +38,6 @@ async function expectFatal(logContains: string | string[]): Promise<void> {
 }
 
 test.describe.serial("bootstrap: fatals scenario", { tag: "@bootstrap" }, () => {
-  // Only case (a)'s first sub-case was confirmed by a manual, out-of-harness
-  // dry run on 2026-09-02, after discovering that entrypoint.sh's wait-for-
-  // postgres loop hangs well past its nominal 60s when "postgres" has no
-  // running container at all (fixed here by bringing postgres up healthy for
-  // every case, not just (b) and (c)), that fix is applied below but the
-  // full file, in order, including case (c)'s wait against a stopped (not
-  // absent) postgres, was not re-run end to end before this pass ended.
-  test.fixme(true, "E2E-BOOT-07 not yet re-verified end to end after the freshPostgres() fix, see comment above");
-
   test("E2E-BOOT-07 (a): weak SECRET_KEY", async () => {
     test.setTimeout(3 * 60_000);
     const original = await fs.readFile(SECRET_KEY_PATH);
@@ -71,11 +64,13 @@ test.describe.serial("bootstrap: fatals scenario", { tag: "@bootstrap" }, () => 
   });
 
   test("E2E-BOOT-07 (c): database unreachable", async () => {
-    test.setTimeout(3 * 60_000);
+    test.setTimeout(11 * 60_000);
     await freshPostgres();
     await composeOrThrow("stop", "postgres");
     setEnvKeys({ CERTHARBOR_ADMIN_PASSWORD: ADMIN_PW });
-    await expectFatal(["PostgreSQL not reachable", "Cannot connect to database:"]);
+    // entrypoint.sh retries nc 60 times, and with the postgres container stopped each try
+    // waits on a failing DNS lookup rather than sleeping 1s, so the loop takes minutes.
+    await expectFatal(["PostgreSQL not reachable", "Cannot connect to database:"], 9 * 60_000);
   });
 
   // A malformed TRUSTED_PROXY_CIDRS is fatal. An empty one is not: the backend

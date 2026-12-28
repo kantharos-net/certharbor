@@ -30,13 +30,13 @@ jobs:
           cache-dependency-path: backend/go.sum
 
       - name: Run gosec
-        uses: securego/gosec@v2.30.0
+        uses: securego/gosec@v2.31.0
         with:
           args: -no-fail -fmt sarif -out gosec.sarif ./backend/...
 
       - name: Upload gosec SARIF
         if: ${{ hashFiles('gosec.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@v4.39.6
+        uses: github/codeql-action/upload-sarif@v4.39.7
         with:
           sarif_file: gosec.sarif
           category: gosec
@@ -117,7 +117,7 @@ jobs:
 
       - name: Upload Trivy fs SARIF
         if: ${{ hashFiles('trivy-fs.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@v4.39.6
+        uses: github/codeql-action/upload-sarif@v4.39.7
         with:
           sarif_file: trivy-fs.sarif
           category: trivy-fs
@@ -170,7 +170,7 @@ jobs:
 
       - name: Upload Trivy image SARIF
         if: ${{ hashFiles('trivy-image.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@v4.39.6
+        uses: github/codeql-action/upload-sarif@v4.39.7
         with:
           sarif_file: trivy-image.sarif
           category: ${{ matrix.category }}
